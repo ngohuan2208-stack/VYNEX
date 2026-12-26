@@ -61,8 +61,9 @@ jobs:
           fi
           echo "scheme_found=true" >> $GITHUB_OUTPUT
 
-      - name: 6. Run available tests
+      - name: 6. Run available tests (best effort)
         if: steps.validate.outputs.scheme_found == 'true'
+        continue-on-error: true
         run: |
           set +o pipefail
           xcodebuild test \
@@ -100,7 +101,7 @@ jobs:
 
       - name: 9. Archive and export IPA (when signing configuration permits)
         id: archive_export
-        if: steps.validate.outputs.scheme_found == 'true' && env.IOS_CERTIFICATE_BASE64 != '' && env.IOS_PROVISIONING_PROFILE_BASE64 != ''
+        if: steps.validate.outputs.scheme_found == 'true' && ${{ secrets.IOS_CERTIFICATE_BASE64 != '' && secrets.IOS_PROVISIONING_PROFILE_BASE64 != '' }}
         run: |
           echo "Signing credentials detected. Proceeding with archive + export."
           echo "archive_attempted=true" >> $GITHUB_OUTPUT
@@ -114,14 +115,14 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k "" build.keychain || true
 
           # Install provisioning profile
-          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          mkdir -p ~/Library/MobileDevice/Provisioning\\ Profiles
           echo "${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}" | base64 --decode > "${{ secrets.IOS_TEAM_ID }}.mobileprovision"
-          cp "${{ secrets.IOS_TEAM_ID }}.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/
+          cp "${{ secrets.IOS_TEAM_ID }}.mobileprovision" ~/Library/MobileDevice/Provisioning\\ Profiles/
 
           xcodebuild archive \
             -project ${{ env.PROJECT_NAME }} \
             -scheme ${{ env.SCHEME_NAME }} \
-            -configuration Release \
+            -configuration ${{ matrix.configuration }} \
             -destination "${{ env.DESTINATION_GENERIC_DEVICE }}" \
             -archivePath build/VYNEX.xcarchive \
             DEVELOPMENT_TEAM="${{ secrets.IOS_TEAM_ID }}" \

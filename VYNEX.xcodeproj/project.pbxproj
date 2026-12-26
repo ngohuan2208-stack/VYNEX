@@ -603,7 +603,7 @@
 				17E23DE82F443A9300C55733 /* PBXTargetDependency */,
 			);
 			name = LiveContainer;
-			productName = jump;
+			productName = VYNEX;
 			productReference = 17DCE99D2C7067EC00731D42 /* VYNEX.app */;
 			productType = "com.apple.product-type.application";
 		};
