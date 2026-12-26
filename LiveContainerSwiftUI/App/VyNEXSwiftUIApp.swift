@@ -1,13 +1,13 @@
 //
-//  LiveContainerSwiftUIApp.swift
-//  LiveContainer
+//  VyNEXSwiftUIApp.swift
+//  VyNEX
 //
 //  Created by s s on 2025/5/16.
 //
 import SwiftUI
 
 @main
-struct LiveContainerSwiftUIApp : SwiftUI.App {
+struct VyNEXSwiftUIApp : SwiftUI.App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     
     init() {
@@ -113,7 +113,7 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
     
     var body: some Scene {
         WindowGroup(id: "Main") {
-            LCTabView()
+            VYNEXTabView()
                 .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 .environmentObject(DataManager.shared.model)
                 .environmentObject(LCAppSortManager.shared)
