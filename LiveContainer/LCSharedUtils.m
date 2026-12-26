@@ -70,7 +70,7 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
             }
             NSURL *bundlePath = [path URLByAppendingPathComponent:@"Apps"];
             if ([NSFileManager.defaultManager fileExistsAtPath:bundlePath.path]) {
-                // This will fail if LiveContainer is installed in both stores, but it should never be the case
+                // This will fail if VyNEX is installed in both stores, but it should never be the case
                 appGroupID = group;
                 return;
             }
@@ -170,7 +170,7 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
 
 + (BOOL)launchToGuestAppWithURL:(NSURL *)url {
     NSURLComponents* components = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
-    if(![components.host isEqualToString:@"livecontainer-launch"]) return NO;
+    if(![components.host isEqualToString:@"vynex-launch"]) return NO;
 
     NSString* launchBundleId = nil;
     NSString* openUrl = nil;
@@ -190,7 +190,7 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
             [lcUserDefaults setObject:openUrl forKey:@"launchAppUrlScheme"];
         }
         
-        // Attempt to restart LiveContainer with the selected guest app
+        // Attempt to restart VyNEX with the selected guest app
         [lcUserDefaults setObject:launchBundleId forKey:@"selected"];
         [lcUserDefaults setObject:containerFolderName forKey:@"selectedContainer"];
         bool isSharedApp = false;
@@ -215,7 +215,7 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
     static NSURL *infoPath;
     
     dispatch_once(&once, ^{
-        infoPath = [[LCSharedUtils appGroupPath] URLByAppendingPathComponent:@"LiveContainer/containerLock.plist"];
+        infoPath = [[LCSharedUtils appGroupPath] URLByAppendingPathComponent:@"VyNEX/containerLock.plist"];
     });
     return infoPath;
 }
@@ -263,7 +263,7 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
     return errno==ESRCH ? nil : appUsageInfo[@"runningLC"];
 }
 
-// lc can be something like livecontainer or livecontainer2.liveprocess, such that one LC can jump to another LC hosting the multitask app when user presses run while it's running
+// lc can be something like vynex or vynex2.liveprocess, such that one LC can jump to another LC hosting the multitask app when user presses run while it's running
 + (void)setContainerUsingByLC:(NSString*)lc folderName:(NSString*)folderName auditToken:(uint64_t)val57 {
     NSURL* infoPath = [self containerLockPath];
     
@@ -300,7 +300,7 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
         .lastObject;
     NSURL *docPathUrl = [fm URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask]
         .lastObject;
-    NSURL *appGroupFolder = [[LCSharedUtils appGroupPath] URLByAppendingPathComponent:@"LiveContainer"];
+    NSURL *appGroupFolder = [[LCSharedUtils appGroupPath] URLByAppendingPathComponent:@"VyNEX"];
     
     NSError *error;
     NSString *sharedAppDataFolderPath = [libraryPathUrl.path stringByAppendingPathComponent:@"SharedDocuments"];
@@ -312,7 +312,7 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
     
     // something went wrong with app group
     if(!appGroupFolder && sharedDataFoldersToMove.count > 0) {
-        [lcUserDefaults setObject:@"LiveContainer was unable to move the data of shared app back because LiveContainer cannot access app group. Please check JITLess diagnose page in LiveContainer settings for more information." forKey:@"error"];
+        [lcUserDefaults setObject:@"VyNEX was unable to move the data of shared app back because VyNEX cannot access app group. Please check JITLess diagnose page in VyNEX settings for more information." forKey:@"error"];
         return;
     }
     
@@ -349,7 +349,7 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
 
     // not found locally, let's look for the app in shared folder
     if (!appBundle) {
-        appGroupFolder = [[LCSharedUtils appGroupPath] URLByAppendingPathComponent:@"LiveContainer"];
+        appGroupFolder = [[LCSharedUtils appGroupPath] URLByAppendingPathComponent:@"VyNEX"];
         
         bundlePath = [NSString stringWithFormat:@"%@/Applications/%@", appGroupFolder.path, bundleId];
         if([NSFileManager.defaultManager fileExistsAtPath:bundlePath]) {
@@ -390,7 +390,7 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
 
 + (NSString*)findDefaultContainerWithBundleId:(NSString*)bundleId {
     // find app's default container
-    NSURL* appGroupFolder = [[LCSharedUtils appGroupPath] URLByAppendingPathComponent:@"LiveContainer"];
+    NSURL* appGroupFolder = [[LCSharedUtils appGroupPath] URLByAppendingPathComponent:@"VyNEX"];
     
     NSString* bundleInfoPath = [NSString stringWithFormat:@"%@/Applications/%@/LCAppInfo.plist", appGroupFolder.path, bundleId];
     NSDictionary* infoDict = [NSDictionary dictionaryWithContentsOfFile:bundleInfoPath];
@@ -398,7 +398,7 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
 }
 
 + (NSArray<NSString*>*)lcUnorderedUrlSchemes {
-    NSArray<NSString *> *defaultSchemes = @[@"livecontainer", @"livecontainer2", @"livecontainer3"];
+    NSArray<NSString *> *defaultSchemes = @[@"vynex", @"vynex2", @"vynex3"];
     return defaultSchemes;
 }
 

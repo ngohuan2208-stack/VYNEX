@@ -1,6 +1,6 @@
 //
 //  LCSettingsView.swift
-//  LiveContainerSwiftUI
+//  VyNEXSwiftUI
 //
 //  Created by s s on 2024/8/21.
 //
@@ -22,9 +22,9 @@ enum JITEnablerType : Int, CaseIterable, Identifiable {
     var displayName: String {
         switch self {
         case .StikJIT: "StikDebug"
-        case .StikJITLC: "StikDebug (Another LiveContainer/Multitask)"
+        case .StikJITLC: "StikDebug (Another VyNEX/Multitask)"
         case .StosDebug: "StosDebug"
-        case .StosDebugLC: "StosDebug (Another LiveContainer/Multitask)"
+        case .StosDebugLC: "StosDebug (Another VyNEX/Multitask)"
         case .SideStore: "SideStore"
         case .JITStreamerEBLegacy: "JitStreamer-EB (Relaunch)"
         case .SideJITServer: "SideJITServer/JITStreamer 2.0"
@@ -286,7 +286,7 @@ struct LCSettingsView: View {
                 Section {
                     HStack {
                         Image("GitHub")
-                        Button("LiveContainer/LiveContainer") {
+                        Button("VyNEX/VyNEX") {
                             openGitHub()
                         }
                     }
@@ -460,7 +460,7 @@ struct LCSettingsView: View {
     }
     
     func openGitHub() {
-        UIApplication.shared.open(URL(string: "https://github.com/LiveContainer/LiveContainer")!)
+        UIApplication.shared.open(URL(string: "https://github.com/VyNEX/VyNEX")!)
     }
     
     func openGitHub2() {
@@ -646,7 +646,7 @@ struct LCSettingsView: View {
             storeScheme = "sidestore"
         }
         
-        guard let url = URL(string: "\(storeScheme.lowercased())://certificate?callback_template=livecontainer%3A%2F%2Fcertificate%3Fcert%3D%24%28BASE64_CERT%29%26password%3D%24%28PASSWORD%29") else {
+        guard let url = URL(string: "\(storeScheme.lowercased())://certificate?callback_template=vynex%3A%2F%2Fcertificate%3Fcert%3D%24%28BASE64_CERT%29%26password%3D%24%28PASSWORD%29") else {
             errorInfo = "Failed to initialize certificate import URL."
             errorShow = true
             return

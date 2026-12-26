@@ -17,7 +17,7 @@ private struct LaunchAppExtensionError: LocalizedError {
 struct LaunchAppIntent: AppIntent {
     static let persistentIdentifier: String = "LaunchAppExtension"
     static var title: LocalizedStringResource { "Launch App" }
-    static var description: IntentDescription { "This action directly launches an app in normal mode in LiveContainer. To get the launch URL, open LiveContainer, hold the app, tap \"Add to Home Screen\" -> \"Copy Launch URL\"" }
+    static var description: IntentDescription { "This action directly launches an app in normal mode in VyNEX. To get the launch URL, open VyNEX, hold the app, tap \"Add to Home Screen\" -> \"Copy Launch URL\"" }
     @Parameter(title: "Launch URL")
     var launchURL: URL
     
@@ -70,7 +70,7 @@ struct LaunchAppIntent: AppIntent {
                 Self.ext = ext
             } catch {
                 NSLog("Failed to start extension \(error)")
-                throw LaunchAppExtensionError("Failed to start extension \(error). To use the Launch App shortcut, reinstall LiveContainer with LaunchAppExtension and ShareExtension installed. If you use SideStore, choose \"Keep App Extensions (Use Main Profile)\". If you use Impactor, choose \"Only Register Main Bundle\". For other sideloaders, select keep all extensions, i.e. DO NOT Remove any extension.")
+                throw LaunchAppExtensionError("Failed to start extension \(error). To use the Launch App shortcut, reinstall VyNEX with LaunchAppExtension and ShareExtension installed. If you use SideStore, choose \"Keep App Extensions (Use Main Profile)\". If you use Impactor, choose \"Only Register Main Bundle\". For other sideloaders, select keep all extensions, i.e. DO NOT Remove any extension.")
             }
             
         }
@@ -82,22 +82,22 @@ struct LaunchAppIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         // sanitize url
         let normalizedLaunchScheme = launchURL.scheme?.lowercased()
-        var isLiveContainerURL = normalizedLaunchScheme == "vynex"
-        let preferredScheme = isLiveContainerURL ? nil : (normalizedLaunchScheme == "livecontainer1" ? "vynex" : normalizedLaunchScheme)
+        var isVyNEXURL = normalizedLaunchScheme == "vynex"
+        let preferredScheme = isVyNEXURL ? nil : (normalizedLaunchScheme == "vynex1" ? "vynex" : normalizedLaunchScheme)
         
         if let preferredScheme, let schemes = LCSharedUtils.lcUnorderedUrlSchemes() {
-            isLiveContainerURL = schemes.contains(preferredScheme)
+            isVyNEXURL = schemes.contains(preferredScheme)
         }
         
-        if !isLiveContainerURL && normalizedLaunchScheme != "sidestore" {
-            throw LaunchAppExtensionError("Not a livecontainer URL!")
+        if !isVyNEXURL && normalizedLaunchScheme != "sidestore" {
+            throw LaunchAppExtensionError("Not a vynex URL!")
         }
         
         guard
             let appGroupId = LCSharedUtils.appGroupID(),
             let lcSharedDefaults = UserDefaults(suiteName: appGroupId)
         else {
-            throw LaunchAppExtensionError("lcSharedDefaults failed to initialize, because no app group was found. Did you sign LiveContainer correctly?")
+            throw LaunchAppExtensionError("lcSharedDefaults failed to initialize, because no app group was found. Did you sign VyNEX correctly?")
         }
         
         if normalizedLaunchScheme == "sidestore" {
@@ -109,7 +109,7 @@ struct LaunchAppIntent: AppIntent {
         }
         
         if launchURL.host != "vynex-launch" {
-            throw LaunchAppExtensionError("Not a livecontainer launch URL!")
+            throw LaunchAppExtensionError("Not a vynex launch URL!")
         }
 
         var bundleId: String? = nil

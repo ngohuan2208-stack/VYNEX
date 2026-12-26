@@ -5,7 +5,7 @@
 #import <UIKit/UIKit.h>
 #import "LCAppInfo.h"
 #import "LCUtils.h"
-#import "../../LiveContainer/LCSharedUtils.h"
+#import "../../VyNEX/LCSharedUtils.h"
 
 
 @implementation LCAppInfo
@@ -45,7 +45,7 @@
                 @"LCOrientationLock",
                 @"cachedColor",
                 @"LCContainers",
-                @"hideLiveContainer",
+                @"hideVyNEX",
                 @"jitLaunchScriptJs"
             ];
             for(NSString* key in lcAppInfoKeys) {
@@ -226,7 +226,7 @@
     _cachedIconDark = nil;
 }
 
-- (UIImage *)generateLiveContainerWrappedIconWithStyle:(GeneratedIconStyle)style {
+- (UIImage *)generateVyNEXWrappedIconWithStyle:(GeneratedIconStyle)style {
     UIImage* icon = [UIImage generateIconForBundleURL:[NSURL fileURLWithPath:_bundlePath] style:style hasBorder:NO];
     if (![NSUserDefaults.standardUserDefaults boolForKey:@"LCFrameShortcutIcons"]) {
         return icon;
@@ -247,12 +247,12 @@
 - (NSDictionary *)generateWebClipConfigWithContainerId:(NSString*)containerId iconStyle:(GeneratedIconStyle)style{
     NSString* appClipUrl;
     if(containerId) {
-        appClipUrl = [NSString stringWithFormat:@"livecontainer://vynex-launch?bundle-name=%@&container-folder-name=%@", self.bundlePath.lastPathComponent, containerId];
+        appClipUrl = [NSString stringWithFormat:@"vynex://vynex-launch?bundle-name=%@&container-folder-name=%@", self.bundlePath.lastPathComponent, containerId];
     } else {
-        appClipUrl = [NSString stringWithFormat:@"livecontainer://vynex-launch?bundle-name=%@", self.bundlePath.lastPathComponent];
+        appClipUrl = [NSString stringWithFormat:@"vynex://vynex-launch?bundle-name=%@", self.bundlePath.lastPathComponent];
     }
     
-    UIImage* icon = [self generateLiveContainerWrappedIconWithStyle:style];
+    UIImage* icon = [self generateVyNEXWrappedIconWithStyle:style];
     
     NSDictionary *payload = @{
         @"FullScreen": @YES,
@@ -260,25 +260,25 @@
         @"IgnoreManifestScope": @YES,
         @"IsRemovable": @YES,
         @"Label": self.displayName,
-        @"PayloadDescription": [NSString stringWithFormat:@"Web Clip for launching %@ (%@) in LiveContainer", self.displayName, self.bundlePath.lastPathComponent],
+        @"PayloadDescription": [NSString stringWithFormat:@"Web Clip for launching %@ (%@) in VyNEX", self.displayName, self.bundlePath.lastPathComponent],
         @"PayloadDisplayName": self.displayName,
         @"PayloadIdentifier": self.bundleIdentifier,
         @"PayloadType": @"com.apple.webClip.managed",
         @"PayloadUUID": NSUUID.UUID.UUIDString,
         @"PayloadVersion": @(1),
         @"Precomposed": @NO,
-        @"toPayloadOrganization": @"LiveContainer",
+        @"toPayloadOrganization": @"VyNEX",
         @"URL": appClipUrl
     };
     return @{
         @"ConsentText": @{
-            @"default": [NSString stringWithFormat:@"This profile installs a web clip which opens %@ (%@) in LiveContainer", self.displayName, self.bundlePath.lastPathComponent]
+            @"default": [NSString stringWithFormat:@"This profile installs a web clip which opens %@ (%@) in VyNEX", self.displayName, self.bundlePath.lastPathComponent]
         },
         @"PayloadContent": @[payload],
         @"PayloadDescription": payload[@"PayloadDescription"],
         @"PayloadDisplayName": self.displayName,
         @"PayloadIdentifier": self.bundleIdentifier,
-        @"PayloadOrganization": @"LiveContainer",
+        @"PayloadOrganization": @"VyNEX",
         @"PayloadRemovalDisallowed": @(NO),
         @"PayloadType": @"Configuration",
         @"PayloadUUID": @"345097fb-d4f7-4a34-ab90-2e3f1ad62eed",
@@ -312,7 +312,7 @@
     bool needPatch = [info[@"LCPatchRevision"] intValue] < currentPatchRev;
     if (needPatch || forceSign) {
         // copy-delete-move to avoid EXC_BAD_ACCESS (SIGKILL - CODESIGNING)
-        NSString *backupPath = [NSString stringWithFormat:@"%@/%@_LiveContainerPatchBackUp", appPath, _infoPlist[@"CFBundleExecutable"]];
+        NSString *backupPath = [NSString stringWithFormat:@"%@/%@_VyNEXPatchBackUp", appPath, _infoPlist[@"CFBundleExecutable"]];
         NSError *err;
         [fm copyItemAtPath:execPath toPath:backupPath error:&err];
         [fm removeItemAtPath:execPath error:&err];
@@ -561,15 +561,15 @@
     
 }
 
-- (bool)hideLiveContainer {
-    if(_info[@"hideLiveContainer"] != nil) {
-        return [_info[@"hideLiveContainer"] boolValue];
+- (bool)hideVyNEX {
+    if(_info[@"hideVyNEX"] != nil) {
+        return [_info[@"hideVyNEX"] boolValue];
     } else {
         return NO;
     }
 }
-- (void)setHideLiveContainer:(bool)hideLiveContainer {
-    _info[@"hideLiveContainer"] = [NSNumber numberWithBool:hideLiveContainer];
+- (void)setHideVyNEX:(bool)hideVyNEX {
+    _info[@"hideVyNEX"] = [NSNumber numberWithBool:hideVyNEX];
     [self save];
 }
 

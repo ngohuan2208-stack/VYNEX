@@ -21,7 +21,7 @@ final class ShareExtensionViewModel: ObservableObject {
 
     init() {
         sharedDefaults = UserDefaults(suiteName: LCSharedUtils.appGroupID())
-        appGroupRootURL = LCSharedUtils.appGroupPath()?.appendingPathComponent("LiveContainer")
+        appGroupRootURL = LCSharedUtils.appGroupPath()?.appendingPathComponent("VyNEX")
         privateDocURL = Self.resolvePrivateDocURL(sharedDefaults: sharedDefaults)
         privateDocAccessing = privateDocURL != nil
         reloadApps()
@@ -456,7 +456,7 @@ final class ShareExtensionViewModel: ObservableObject {
 
         do {
             try storeBookmark(for: fileURL)
-            guard var components = URLComponents(string: "livecontainer://install") else {
+            guard var components = URLComponents(string: "vynex://install") else {
                 throw ShareExtensionError("Unable to build install URL.")
             }
             components.queryItems = [
@@ -499,7 +499,7 @@ final class ShareExtensionViewModel: ObservableObject {
         }
         sharedDefaults?.set(Date(), forKey: "LCLaunchExtensionLaunchDate")
 
-        guard var components = URLComponents(string: "livecontainer://vynex-launch") else {
+        guard var components = URLComponents(string: "vynex://vynex-launch") else {
             throw ShareExtensionError("Unable to build SideStore launch URL.")
         }
         var queryItems = [

@@ -1,6 +1,6 @@
 //
 //  SecItem.m
-//  LiveContainer
+//  VyNEX
 //
 //  Created by s s on 2024/11/29.
 //
@@ -122,9 +122,9 @@ void SecItemGuestHooksInit(void)  {
     int keychainGroupId = [infoDict[@"keychainGroupId"] intValue];
     NSString* groupId = [LCSharedUtils teamIdentifier];
     if(keychainGroupId == 0) {
-        accessGroup = [NSString stringWithFormat:@"%@.com.kdt.livecontainer.shared", groupId];
+        accessGroup = [NSString stringWithFormat:@"%@.com.kdt.vynex.shared", groupId];
     } else {
-        accessGroup = [NSString stringWithFormat:@"%@.com.kdt.livecontainer.shared.%d", groupId, keychainGroupId];
+        accessGroup = [NSString stringWithFormat:@"%@.com.kdt.vynex.shared.%d", groupId, keychainGroupId];
     }
     
     // check if the keychain access group is available

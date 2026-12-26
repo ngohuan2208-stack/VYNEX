@@ -1,6 +1,6 @@
 //
 //  LCJITLessDiagnose.swift
-//  LiveContainerSwiftUI
+//  VyNEXSwiftUI
 //
 //  Created by s s on 2024/12/19.
 //
@@ -81,7 +81,7 @@ struct LCEntitlementView : View {
                         .font(.system(.subheadline, design: .monospaced))
                 }
             }
-            .navigationTitle(isLiveProcess ? "LiveProcess Entitlements" : "LiveContainer Entitlements")
+            .navigationTitle(isLiveProcess ? "LiveProcess Entitlements" : "VyNEX Entitlements")
             .navigationBarTitleDisplayMode(.inline)
         } else {
             Text("lc.common.loading".loc)
@@ -229,7 +229,7 @@ struct LCJITLessDiagnoseView : View {
                     NavigationLink {
                         LCEntitlementView(isLiveProcess: false)
                     } label: {
-                        Text("LiveContainer Entitlements".loc)
+                        Text("VyNEX Entitlements".loc)
                     }
                     if sharedModel.multiLCStatus == 0 {
                         NavigationLink {
@@ -412,7 +412,7 @@ struct LCJITLessDiagnoseView : View {
     }
     
     func getHelp() {
-        UIApplication.shared.open(URL(string: "https://livecontainer.github.io/docs/faq/jit-less-mode-setup")!)
+        UIApplication.shared.open(URL(string: "https://vynex.github.io/docs/faq/jit-less-mode-setup")!)
     }
     
     func validateCertificate() {

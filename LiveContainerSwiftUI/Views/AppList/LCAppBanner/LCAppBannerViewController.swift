@@ -1,6 +1,6 @@
 //
 //  LCAppBannerViewController.swift
-//  LiveContainerSwiftUI
+//  VyNEXSwiftUI
 //
 
 import Foundation
@@ -297,9 +297,9 @@ final class LCAppBannerViewController: UIViewController, UIContextMenuInteractio
         }
 
         if let folderName = configuration.model.uiSelectedContainer?.folderName {
-            UIPasteboard.general.string = "livecontainer://vynex-launch?bundle-name=\(relativeBundlePath)&container-folder-name=\(folderName)"
+            UIPasteboard.general.string = "vynex://vynex-launch?bundle-name=\(relativeBundlePath)&container-folder-name=\(folderName)"
         } else {
-            UIPasteboard.general.string = "livecontainer://vynex-launch?bundle-name=\(relativeBundlePath)"
+            UIPasteboard.general.string = "vynex://vynex-launch?bundle-name=\(relativeBundlePath)"
         }
     }
 
@@ -328,7 +328,7 @@ final class LCAppBannerViewController: UIViewController, UIContextMenuInteractio
         }
 
         do {
-            guard let image = configuration.model.appInfo.generateLiveContainerWrappedIcon(with: style),
+            guard let image = configuration.model.appInfo.generateVyNEXWrappedIcon(with: style),
                   let imageData = image.pngData() else {
                 throw CocoaError(.fileWriteUnknown)
             }
