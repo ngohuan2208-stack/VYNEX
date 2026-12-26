@@ -21,9 +21,9 @@ private struct LaunchPriorityLC: Identifiable, Hashable {
 }
 
 private let knownLiveContainers = [
-    LaunchPriorityLC(scheme: "livecontainer", displayName: "LiveContainer"),
-    LaunchPriorityLC(scheme: "livecontainer2", displayName: "LiveContainer2"),
-    LaunchPriorityLC(scheme: "livecontainer3", displayName: "LiveContainer3")
+    LaunchPriorityLC(scheme: "vynex", displayName: "LiveContainer"),
+    LaunchPriorityLC(scheme: "vynex2", displayName: "LiveContainer2"),
+    LaunchPriorityLC(scheme: "vynex3", displayName: "LiveContainer3")
 ]
 
 struct InstallAnotherLCButton : View {
@@ -147,7 +147,7 @@ struct LCMultiLCManagementView : View, InstallAnotherLCButtonDelegate {
     }
     
     private func isInstalled(scheme: String) -> Bool {
-        if scheme == "livecontainer" {
+        if scheme == "vynex" {
             return true
         }
         guard let url = URL(string: "\(scheme)://") else {

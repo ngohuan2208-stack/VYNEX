@@ -591,7 +591,7 @@ struct LCSettingsView: View {
                     kSecAttrAccount as String: "signingCertificate",
                     kSecReturnData as String: true,
                     kSecMatchLimit as String: kSecMatchLimitOne,
-                    kSecAttrService as String: "com.kdt.livecontainer",
+                    kSecAttrService as String: "com.vynex.app",
                     kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
                 ]
                 
@@ -620,7 +620,7 @@ struct LCSettingsView: View {
                     kSecAttrAccount as String: "signingCertificatePassword",
                     kSecReturnData as String: true,
                     kSecMatchLimit as String: kSecMatchLimitOne,
-                    kSecAttrService as String: "com.kdt.livecontainer",
+                    kSecAttrService as String: "com.vynex.app",
                     kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
                 ]
                 

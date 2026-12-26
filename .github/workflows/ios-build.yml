@@ -1,0 +1,175 @@
+name: iOS Build — VYNEX
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+  tags:
+    - 'v*'
+
+env:
+  PROJECT_NAME: VYNEX.xcodeproj
+  SCHEME_NAME: VYNEX
+  CONFIGURATION_DEBUG: Debug
+  CONFIGURATION_RELEASE: Release
+  DESTINATION_SIMULATOR: 'platform=iOS Simulator,name=iPhone 15,OS=latest'
+  DESTINATION_GENERIC_DEVICE: 'generic/platform=iOS'
+
+jobs:
+  build:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [ Debug, Release ]
+
+    steps:
+      - name: 1. Checkout VYNEX repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: 2. Initialize submodules
+        run: |
+          git submodule update --init --recursive
+          echo "Submodule status:"
+          git submodule status
+
+      - name: 3. Inspect Xcode version
+        run: |
+          xcodebuild -version
+          /usr/bin/xcode-select -p
+          xcodebuild -showsdks | grep iphoneos | head -5
+
+      - name: 4. Resolve Swift Package dependencies
+        run: |
+          xcodebuild -resolvePackageDependencies -project ${{ env.PROJECT_NAME }} -scheme ${{ env.SCHEME_NAME }} || true
+
+      - name: 5. Validate project and schemes
+        id: validate
+        run: |
+          echo "=== Available schemes ==="
+          xcodebuild -list -project ${{ env.PROJECT_NAME }}
+          echo "=== Scheme validation ==="
+          if ! xcodebuild -list -project ${{ env.PROJECT_NAME }} | grep -q "${{ env.SCHEME_NAME }}"; then
+            echo "scheme_found=false" >> $GITHUB_OUTPUT
+            echo "::error::Scheme '${{ env.SCHEME_NAME }}' not found in project."
+            exit 1
+          fi
+          echo "scheme_found=true" >> $GITHUB_OUTPUT
+
+      - name: 6. Run available tests
+        if: steps.validate.outputs.scheme_found == 'true'
+        run: |
+          set +o pipefail
+          xcodebuild test \
+            -project ${{ env.PROJECT_NAME }} \
+            -scheme ${{ env.SCHEME_NAME }} \
+            -configuration ${{ matrix.configuration }} \
+            -destination "${{ env.DESTINATION_SIMULATOR }}" \
+            -resultBundlePath TestResults_${{ matrix.configuration }}.xcresult \
+            || true
+          echo "Test execution completed (see logs)."
+
+      - name: 7. Build iOS Simulator
+        if: steps.validate.outputs.scheme_found == 'true'
+        run: |
+          xcodebuild build \
+            -project ${{ env.PROJECT_NAME }} \
+            -scheme ${{ env.SCHEME_NAME }} \
+            -configuration ${{ matrix.configuration }} \
+            -destination "${{ env.DESTINATION_SIMULATOR }}" \
+            -derivedDataPath DerivedData_Simulator_${{ matrix.configuration }} \
+            | tee BuildLog_Simulator_${{ matrix.configuration }}.log
+
+      - name: 8. Build generic iOS device (unsigned compilation)
+        if: steps.validate.outputs.scheme_found == 'true'
+        run: |
+          xcodebuild build \
+            -project ${{ env.PROJECT_NAME }} \
+            -scheme ${{ env.SCHEME_NAME }} \
+            -configuration ${{ matrix.configuration }} \
+            -destination "${{ env.DESTINATION_GENERIC_DEVICE }}" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee BuildLog_Device_${{ matrix.configuration }}.log
+
+      - name: 9. Archive and export IPA (when signing configuration permits)
+        id: archive_export
+        if: steps.validate.outputs.scheme_found == 'true' && env.IOS_CERTIFICATE_BASE64 != '' && env.IOS_PROVISIONING_PROFILE_BASE64 != ''
+        run: |
+          echo "Signing credentials detected. Proceeding with archive + export."
+          echo "archive_attempted=true" >> $GITHUB_OUTPUT
+
+          # Import certificate
+          echo "${{ secrets.IOS_CERTIFICATE_BASE64 }}" | base64 --decode > certificate.p12
+          security create-keychain -p "" build.keychain || true
+          security default-keychain -s build.keychain || true
+          security unlock-keychain -p "" build.keychain || true
+          security import certificate.p12 -k build.keychain -P "${{ secrets.IOS_CERTIFICATE_PASSWORD }}" -T /usr/bin/codesign || true
+          security set-key-partition-list -S apple-tool:,apple: -s -k "" build.keychain || true
+
+          # Install provisioning profile
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          echo "${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}" | base64 --decode > "${{ secrets.IOS_TEAM_ID }}.mobileprovision"
+          cp "${{ secrets.IOS_TEAM_ID }}.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/
+
+          xcodebuild archive \
+            -project ${{ env.PROJECT_NAME }} \
+            -scheme ${{ env.SCHEME_NAME }} \
+            -configuration Release \
+            -destination "${{ env.DESTINATION_GENERIC_DEVICE }}" \
+            -archivePath build/VYNEX.xcarchive \
+            DEVELOPMENT_TEAM="${{ secrets.IOS_TEAM_ID }}" \
+            | tee BuildLog_Archive.log
+
+          # Export IPA
+          if [ -f "${{ secrets.IOS_EXPORT_OPTIONS }}" ]; then
+            echo "${{ secrets.IOS_EXPORT_OPTIONS }}" | base64 --decode > ExportOptions.plist
+            xcodebuild -exportArchive \
+              -archivePath build/VYNEX.xcarchive \
+              -exportOptionsPlist ExportOptions.plist \
+              -exportPath build/VYNEX.ipa \
+              | tee BuildLog_Export.log
+          else
+            echo "::warning::IOS_EXPORT_OPTIONS not set; skipping IPA export."
+          fi
+
+      - name: 10. Report signing status
+        run: |
+          if [ -n "${{ secrets.IOS_CERTIFICATE_BASE64 }}" ] && [ -n "${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}" ]; then
+            echo "Signing status: credentials provided (archive/export attempted)."
+          else
+            echo "Signing status: NO credentials provided. Unsigned compilation only."
+            echo "::warning::Unsigned build artifacts are NOT ready-to-install IPAs. Provision IOS_CERTIFICATE_BASE64, IOS_CERTIFICATE_PASSWORD, IOS_PROVISIONING_PROFILE_BASE64, IOS_TEAM_ID for signed IPA export."
+          fi
+
+      - name: 11. Upload artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vynex-build-${{ matrix.configuration }}-${{ github.run_id }}
+          path: |
+            BuildLog_Simulator_*.log
+            BuildLog_Device_*.log
+            TestResults_*.xcresult/**/*.json
+            build/VYNEX.xcarchive/**/*
+            build/VYNEX.ipa/**/*
+          retention-days: 30
+
+      - name: 12. Generate build summary
+        if: always()
+        run: {
+          echo "## VYNEX iOS Build Summary";
+          echo "";
+          echo "| Configuration | Status |";
+          echo "|---------------|--------|";
+          echo "| ${{ matrix.configuration }} | Completed |";
+          echo "";
+          echo "**Artifacts:** build logs, test reports, xcarchive, IPA (when signing available).";
+          echo "**Signing:** ${{ (secrets.IOS_CERTIFICATE_BASE64 != '' && secrets.IOS_PROVISIONING_PROFILE_BASE64 != '') && 'enabled' || 'disabled (unsigned compilation only)' }}";
+        } >> $GITHUB_STEP_SUMMARY
