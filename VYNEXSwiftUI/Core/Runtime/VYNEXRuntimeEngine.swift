@@ -487,7 +487,7 @@ extension VYNEXRuntimeService: LCAppModelDelegate {
             let encoded = encodedData.map { "&script=\($0)" } ?? ""
             let raw = "stosdebug://enableJIT?bundleId=\(bundleID)&appName=\(appName)&pid=\(pid)&forcePID=true\(encoded)"
             if let url = URL(string: raw) {
-                UIApplication.shared.open(url)
+                await UIApplication.shared.open(url)
             }
             return
         }
@@ -495,7 +495,7 @@ extension VYNEXRuntimeService: LCAppModelDelegate {
         let encoded = encodedData.map { "&script-data=\($0)" } ?? ""
         let raw = "stikjit://enable-jit?bundle-id=\(bundleID)&pid=\(pid)\(encoded)"
         if let url = URL(string: raw) {
-            UIApplication.shared.open(url)
+            await UIApplication.shared.open(url)
         }
     }
 
