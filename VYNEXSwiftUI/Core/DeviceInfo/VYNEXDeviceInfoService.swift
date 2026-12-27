@@ -129,7 +129,9 @@ final class VYNEXDeviceInfoService: ObservableObject {
     private var lastStorageRefreshDate: Date?
 
     private init() {
-        let identity = Self.collectDeviceIdentity()
+        // Never query UIWindow.safeAreaInsets inside singleton init() — doing so can re-enter
+        // SwiftUI AttributeGraph and cause a recursive dispatch_once deadlock on Thread 0.
+        let identity = Self.collectDeviceIdentity(allowWindowInset: false)
         self.deviceIdentity = identity
         self.memorySnapshot = Self.collectMemorySnapshot(pressureLabel: "Normal", availableStorageBytes: nil)
         self.systemSnapshot = Self.collectSystemSnapshot(identity: identity, pressureLabel: "Normal", availableStorageBytes: nil)
@@ -163,7 +165,7 @@ final class VYNEXDeviceInfoService: ObservableObject {
         refreshTask?.cancel()
         isRefreshingStorage = true
 
-        let identity = Self.collectDeviceIdentity()
+        let identity = Self.collectDeviceIdentity(allowWindowInset: false)
         self.deviceIdentity = identity
         let pressure = currentMemoryPressure
 
@@ -174,6 +176,8 @@ final class VYNEXDeviceInfoService: ObservableObject {
 
             guard !Task.isCancelled else { return }
 
+            let updatedIdentity = Self.collectDeviceIdentity(allowWindowInset: true)
+            self.deviceIdentity = updatedIdentity
             self.lastStorageRefreshDate = Date()
             self.storageSnapshot = storage
             self.memorySnapshot = Self.collectMemorySnapshot(
@@ -181,7 +185,7 @@ final class VYNEXDeviceInfoService: ObservableObject {
                 availableStorageBytes: storage.availableBytes
             )
             self.systemSnapshot = Self.collectSystemSnapshot(
-                identity: identity,
+                identity: updatedIdentity,
                 pressureLabel: pressure,
                 availableStorageBytes: storage.availableBytes
             )
@@ -197,7 +201,7 @@ final class VYNEXDeviceInfoService: ObservableObject {
             queue: .main
         )
         source.setEventHandler { [weak self] in
-            guard let self else { return }
+            guard let self, let source = self.memoryPressureSource else { return }
             let event = source.data
             if event.contains(.critical) {
                 self.currentMemoryPressure = "Critical"
@@ -249,7 +253,7 @@ final class VYNEXDeviceInfoService: ObservableObject {
 
     // MARK: - Snapshot Collectors
 
-    private static func collectDeviceIdentity() -> VYNEXDeviceIdentitySnapshot {
+    private static func collectDeviceIdentity(allowWindowInset: Bool = false) -> VYNEXDeviceIdentitySnapshot {
         let rawMachine = hardwareMachineIdentifier()
         let baseIdentifier = rawMachine.replacingOccurrences(of: " (Simulator)", with: "")
         let marketingName = mapHardwareIdentifierToModelName(baseIdentifier) ?? UIDevice.current.model
@@ -274,7 +278,7 @@ final class VYNEXDeviceInfoService: ObservableObject {
         let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unavailable"
         let appBuild = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "Unavailable"
 
-        let cutoutStyle = detectCutoutStyle(baseIdentifier: baseIdentifier)
+        let cutoutStyle = detectCutoutStyle(baseIdentifier: baseIdentifier, allowWindowInset: allowWindowInset)
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
 
         return VYNEXDeviceIdentitySnapshot(
@@ -293,23 +297,29 @@ final class VYNEXDeviceInfoService: ObservableObject {
         )
     }
 
-    private static func detectCutoutStyle(baseIdentifier: String) -> VYNEXDeviceCutoutStyle {
+    private static func detectCutoutStyle(baseIdentifier: String, allowWindowInset: Bool = false) -> VYNEXDeviceCutoutStyle {
         if UIDevice.current.userInterfaceIdiom == .pad {
             return .classic
         }
-        let topInset = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap { $0.windows }
-            .first(where: { $0.isKeyWindow })?
-            .safeAreaInsets.top ?? 0
+        // Only inspect UIWindow.safeAreaInsets outside singleton init() after scene layout is ready.
+        if allowWindowInset {
+            let topInset = UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }
+                .flatMap { $0.windows }
+                .first(where: { $0.isKeyWindow })?
+                .safeAreaInsets.top ?? 0
 
-        if topInset >= 52 {
-            return .dynamicIsland
+            if topInset >= 52 {
+                return .dynamicIsland
+            }
+            if topInset >= 44 {
+                return .notch
+            }
         }
-        if topInset >= 44 {
-            return .notch
+        // Deterministic hardware-identifier classification (safe during init and before layout)
+        if baseIdentifier == "iPhone17,5" {
+            return .notch // iPhone 16e uses a notch, not Dynamic Island
         }
-        // Fallback heuristic from hardware identifier when window inset is not yet laid out
         if baseIdentifier.hasPrefix("iPhone15,") || baseIdentifier.hasPrefix("iPhone16,") ||
             baseIdentifier.hasPrefix("iPhone17,") || baseIdentifier.hasPrefix("iPhone18,") {
             return .dynamicIsland

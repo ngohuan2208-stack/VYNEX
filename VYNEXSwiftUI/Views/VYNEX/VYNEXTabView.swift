@@ -11,8 +11,8 @@ import UIKit
 
 struct VYNEXTabView: View {
     @EnvironmentObject var sharedModel: SharedModel
-    @StateObject private var runtimeService = VYNEXRuntimeService.shared
-    @StateObject private var deviceService = VYNEXDeviceInfoService.shared
+    @ObservedObject private var runtimeService = VYNEXRuntimeService.shared
+    @ObservedObject private var deviceService = VYNEXDeviceInfoService.shared
     @StateObject private var downloadHelper = DownloadHelper()
 
     @AppStorage("VYNEXAppearanceMode") private var appearanceModeRaw: String = VYNEXAppearanceMode.dark.rawValue
