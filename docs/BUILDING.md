@@ -1,57 +1,72 @@
-# Hướng dẫn build — VYNEX (docs/BUILDING.md)
+# Building VYNEX
 
-## 1. Yêu cầu hệ thống
+## Requirements
+- **macOS** with **Xcode 16.2+** (CI verified on **Xcode 26.6**, **Swift 6.3.3**, iOS SDK 26.5)
+- **iOS Deployment Target**: iOS 15.0+ (iPhone & iPad)
+- **Git submodules** initialized (`litehook`)
+- **Apple Developer Team / Signing Certificate** (required only for signed device installation / IPA export; unsigned compilation works without signing credentials)
 
-- macOS (Xcode 16+) — dùng cho biên dịch iOS thực tế.
-- GitHub Actions `macos-latest` runner (dùng cho CI).
-- Apple Developer Team ID thực (thay thế placeholder `AAAAA11111` trong `xcconfigs/Global.xcconfig`).
+> **Note on GitHub Codespaces:** Codespaces runs Linux (`x86_64`) without Xcode or the iOS SDK. Local development, refactoring, and static checks are performed in Codespaces, while actual iOS compilation runs on GitHub Actions `macos-latest` runners or a local Mac.
 
-## 2. Clone repository
-
+## Clone & Initialize Submodules
 ```bash
-git clone --recurse-submodules <URL_REPO_VYNEX>
+git clone --recurse-submodules https://github.com/ngohuan2208-stack/VYNEX.git
 cd VYNEX
+git submodule update --init --recursive
 ```
 
-Lưu ý: submodule `litehook` là bắt buộc cho runtime. `fishhook` chỉ khai báo trong `.gitmodules` không có gitlink trong HEAD, do `git clone --recurse-submodules` sẽ chỉ khởi tạo `litehook`.
-
-## 3. Mở và build trong Xcode
-
-1. Mở `VYNEX.xcodeproj` bằng Xcode.
-2. Chọn scheme `VYNEX` (hoặc `LiveProcess`, `LiveContainerSwiftUI` nếu cần).
-3. Trong `xcconfigs/Global.xcconfig`, thay `DEVELOPMENT_TEAM[config=Debug] = AAAAA11111` bằng Team ID thật của bạn.
-4. Chọn thiết bị iOS vật lý (giải pháp modèles không thể chạy guest IPA do hạn chế code signing).
-5. Nhấn **Build & Run**.
-
-## 4. Build qua command line (xcodebuild)
-
+## Inspect Schemes & Resolve Packages
 ```bash
-# Liệt schemes
 xcodebuild -list -project VYNEX.xcodeproj
-
-# Resolve dependencies
 xcodebuild -resolvePackageDependencies -project VYNEX.xcodeproj -scheme VYNEX
+```
 
-# Build cho iOS Simulator
-xcodebuild build -project VYNEX.xcodeproj -scheme VYNEX \
+## Build Commands
+
+### 1. iOS Simulator (arm64, unsigned)
+```bash
+xcodebuild build \
+  -project VYNEX.xcodeproj \
+  -scheme VYNEX \
   -configuration Debug \
-  -destination 'platform=iOS Simulator,name=iPhone 15,OS=latest'
+  -destination 'generic/platform=iOS Simulator' \
+  ARCHS=arm64 \
+  ONLY_ACTIVE_ARCH=YES \
+  CODE_SIGNING_ALLOWED=NO
+```
 
-# Build cho thiết bị iOS chung (không ký, chỉ dùng kiểm tra compile)
-xcodebuild build -project VYNEX.xcodeproj -scheme VYNEX \
+### 2. Generic iOS Device (unsigned compilation check)
+```bash
+xcodebuild build \
+  -project VYNEX.xcodeproj \
+  -scheme VYNEX \
   -configuration Release \
   -destination 'generic/platform=iOS' \
-  CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+  CODE_SIGN_IDENTITY="" \
+  CODE_SIGNING_REQUIRED=NO \
+  CODE_SIGNING_ALLOWED=NO
 ```
 
-## 5. GitHub Actions
+### 3. Signed Archive & IPA Export (requires Apple signing credentials)
+Configure `DEVELOPMENT_TEAM` and provisioning profiles for:
+- `com.vynex.app` (Main app)
+- `com.vynex.app.LiveProcess`
+- `com.vynex.app.LaunchAppExtension`
+- `com.vynex.app.ShareExtension`
+- App Group: `group.com.vynex.app`
 
-Workflow CI nằm tại `.github/workflows/ios-build.yml`:
-- Kích hoạt khi push đến `main`, pull request, `workflow_dispatch`, và tag `v*`.
-- Chạy trên `macos-latest`.
-- Các giai đoạn: checkout, submodule, kiểm tra Xcode, resolve dependencies, validate scheme, chạy tests, build simulator, build thiết bị chung, archive + xuất IPA (khi có thông tin ký), upload artifact.
-- Thông tin ký (IOS_CERTIFICATE_BASE64, IOS_CERTIFICATE_PASSWORD, IOS_PROVISIONING_PROFILE_BASE64, IOS_TEAM_ID, IOS_EXPORT_OPTIONS) được lưu dưới GitHub Secrets, không bao giờ hiển thị trong log.
+Then archive and export:
+```bash
+xcodebuild archive \
+  -project VYNEX.xcodeproj \
+  -scheme VYNEX \
+  -configuration Release \
+  -destination 'generic/platform=iOS' \
+  -archivePath build/VYNEX.xcarchive \
+  DEVELOPMENT_TEAM="<YOUR_TEAM_ID>"
 
-## 6. Giới hạn của môi trường Codespaces
-
-Codespaces chạy Linux, không có `xcodebuild`/`swift` hay iOS SDK. Do đó, không thể build hoặc chạy ứng dụng iOS trực tiếp trong Codespaces. Tất cả biên dịch iOS phải được thực hiện trên macOS (cục bộ hoặc qua GitHub Actions).
+xcodebuild -exportArchive \
+  -archivePath build/VYNEX.xcarchive \
+  -exportOptionsPlist ExportOptions.plist \
+  -exportPath build/export
+```

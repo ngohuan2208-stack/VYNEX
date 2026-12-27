@@ -1,68 +1,45 @@
-# GitHub Actions — VYNEX iOS Build (docs/GITHUB_ACTIONS.md)
+# GitHub Actions — Automated iOS Build
 
-## 1. Workflow
+## Workflow File
+- Primary CI workflow: [`.github/workflows/ios-build.yml`](../.github/workflows/ios-build.yml)
+- Legacy upstream workflow (manual only): [`.github/workflows/build.yml`](../.github/workflows/build.yml)
 
-File: `.github/workflows/ios-build.yml`
+## Triggers
+- `push` to `main`, `vynex`, and version tags (`v*`)
+- `pull_request` targeting `main` or `vynex`
+- Manual `workflow_dispatch`
 
-### Kích hoạt
-- Push đến nhánh `main`
-- Pull request nhánh `main`
-- `workflow_dispatch` (chạy thủ công)
-- Tag phiên bản (`v*`)
+## Matrix & Stages
+Runs on `macos-latest` across `[Debug, Release]`:
+1. Checkout repository (`submodules: recursive`, `fetch-depth: 0`)
+2. Initialize required submodules (`litehook`)
+3. Inspect Xcode, Swift, and installed iOS SDKs
+4. Resolve Swift Package dependencies (`xcodebuild -resolvePackageDependencies`)
+5. Validate `VYNEX.xcodeproj` and scheme `VYNEX` (`xcodebuild -list`)
+6. Build iOS Simulator (`generic/platform=iOS Simulator`, `ARCHS=arm64`, `ONLY_ACTIVE_ARCH=YES`, `CODE_SIGNING_ALLOWED=NO`)
+7. Build Generic iOS Device (`generic/platform=iOS`, unsigned)
+8. Release Archive & Export:
+   - **When signing secrets are present**: Imports `.p12` certificate into a temporary keychain, installs `.mobileprovision`, builds signed `VYNEX.xcarchive`, and exports `VYNEX.ipa` (if `IOS_EXPORT_OPTIONS` is provided), then deletes temporary credentials/keychain.
+   - **When signing secrets are absent**: Builds unsigned `VYNEX.xcarchive` and clearly reports that unsigned artifacts are **not** ready-to-install IPAs.
+9. Packages `build/VYNEX.xcarchive.tar.gz` (Release)
+10. Uploads uniquely named artifact `vynex-<Configuration>-<run_id>-<run_attempt>` (retention: 30 days)
+11. Writes a structured Markdown build summary to `$GITHUB_STEP_SUMMARY`
 
-### Môi trường
-- `macos-latest` (Xcode hiện đại nhất có sẵn trên GitHub Actions)
+## Optional Signing Secrets
+Configure under **Settings → Secrets and variables → Actions** to enable signed IPA export:
+- `IOS_CERTIFICATE_BASE64`: Base64-encoded `.p12` signing certificate
+- `IOS_CERTIFICATE_PASSWORD`: Password for the `.p12` certificate
+- `IOS_PROVISIONING_PROFILE_BASE64`: Base64-encoded `.mobileprovision` file
+- `IOS_TEAM_ID`: 10-character Apple Developer Team ID
+- `IOS_EXPORT_OPTIONS`: Base64-encoded `ExportOptions.plist`
 
-### Các giai đoạn
-1. Checkout repository VYNEX (với submodules)
-2. Khởi tạo submodules (`litehook`)
-3. Kiểm tra phiên bản Xcode
-4. Resolve Swift Package dependencies
-5. Validate dự án và scheme
-6. Chạy các test có sẵn
-7. Build cho iOS Simulator
-8. Build cho thiết bị iOS chung (biên dịch không ký)
-9. Archive và xuất IPA (khi có thông tin ký)
-10. Báo cáo trạng thái ký
-11. Upload artifact
-12. Tạo bản tóm tắt build
+Secrets are injected strictly via step `env:` variables and are never printed to logs.
 
-## 2. Thông tin ký (Secrets)
-
-| Secret | Mô tả |
-|--------|-------|
-| `IOS_CERTIFICATE_BASE64 | Certificate .p12 (base64) |
-| `IOS_CERTIFICATE_PASSWORD` | Mật khẩu certificate |
-| `IOS_PROVISIONING_PROFILE_BASE64` | Provisioning profile (base64) |
-| `IOS_TEAM_ID` | Apple Developer Team ID |
-| `IOS_EXPORT_OPTIONS` | Export Options plist (base64, tùy chọn) |
-
-Thông tin này không bao giờ được hiển thị trong log build.
-
-## 3. Khi không có thông tin ký
-
-Nếu các secret ký không được cung cấp:
-- Chỉ thực hiện biên dịch không ký (unsigned compilation) cho iOS Simulator và generic device.
-- Báo cáo rõ ràng: "Unsigned build artifacts are NOT ready-to-install IPAs."
-- Không giả vờ một artifact không ký là IPA sẵn sàng cài đặt.
-
-## 4. Artifact
-
-Mỗi bản build tạo artifact có tên duy nhất theo định dạng:
-`vynex-build-{CẤU_HÌNH}-{RUN_ID}`
-
-Chứa:
-- Nhật ký build (simulator, thiết bị)
-- Kết quả test (xccresult JSON)
-- `VYNEX.xcarchive` (khi archive thành công)
-- `VYNEX.ipa` (khi ký và xuất thành công)
-
-## 5. Tải artifact xuống
-
-1. Vào tab **Actions** của repository trên GitHub.
-2. Chọn bản build (workflow run) muốn xem.
-3. Trong phần **Artifacts**, nhấn vào tên artifact để tải ZIP về.
-
-## 6. Ghi nhớ
-
-VYNEX không giả đầy thông tin build. Nếu build thất bại, nguyên nhân sẽ được ghi nhận trong log và không được coi là thành công.
+## Downloading Artifacts
+1. Open the repository on GitHub → **Actions** tab.
+2. Select a completed **iOS Build — VYNEX** run.
+3. Scroll to the **Artifacts** section and download `vynex-Debug-<run_id>-<attempt>` or `vynex-Release-<run_id>-<attempt>`.
+4. Or via GitHub CLI:
+   ```bash
+   gh run download <RUN_ID> -R <OWNER>/<REPO>
+   ```

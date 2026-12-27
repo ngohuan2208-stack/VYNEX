@@ -1,46 +1,31 @@
-# Lộ trình phát triển — VYNEX (docs/VYNEX_ROADMAP.md)
+# VYNEX Engineering Roadmap
 
-Trạng thái được phân loại thành 4 nhóm:
-- **IMPLEMENTED** — đã triển khai và kiểm tra thực tế.
-- **IN_PROGRESS** — đang triển khai.
-- **BLOCKED** — bị chặn do giới hạn iOS / kỹ thuật.
-- **NOT_STARTED** — chưa bắt đầu.
+Status categories:
+- **IMPLEMENTED** — Implemented in code and verified against real checks/builds.
+- **IN_PROGRESS** — Actively running or awaiting final external verification.
+- **BLOCKED** — Blocked by OS/environment constraints (e.g., Linux Codespaces, iOS sandbox, missing Apple signing credentials).
+- **NOT_STARTED** — Not yet started.
 
-## IMPLEMENTED (Đã triển khai)
-- Clone repository upstream LiveContainer (`8db9124`, main, AGPL-3.0).
-- Nhánh phát triển riêng `vynex`, bảo toàn lịch sử upstream.
-- Bundle Identifier `com.vynex.app` trong xcconfig.
-- Tên hiển thị ứng dụng: VYNEX.
-- URL schemes: vynex, vynex2, vynex3.
-- App Group: group.com.vynex.app.
-- App icon: VX logo (không tạo logo thay thế).
-- Màu chủ đề VYNEX: #111318, #191D26, #536DFE, #FFFFFF, #9299A8.
-- Scheme Xcode đã được sửa `ReferencedContainer` → `VYNEX.xcodeproj` (fix lỗi build).
-- README viết lại làm quen VYNEX.
-- NOTICE, CONTRIBUTING.md.
-- GitHub Actions workflow `.github/workflows/ios-build.yml` (macos-latest).
-- Báo cáo Phase A: GIT_INTEGRITY.md, REPOSITORY_STRUCTURE.md, BASELINE_BUILD.md.
-- Báo cáo rebranding: docs/REBRANDING_REPORT.md.
+## IMPLEMENTED
+- Verified and cloned official upstream LiveContainer repository (`https://github.com/LiveContainer/LiveContainer`, branch `main`, commit `8db9124`, AGPL-3.0) with `litehook` submodule (`a7e9f59`).
+- Preserved full upstream Git history, `LICENSE`, and `NOTICE` attribution.
+- Rebranded identity (`VYNEX`, tagline `Run Beyond Limits.`, Bundle ID `com.vynex.app`, App Group `group.com.vynex.app`, URL schemes `vynex`/`vynex2`/`vynex3`, brand palette `#111318`, `#191D26`, `#536DFE`, `#FFFFFF`, `#9299A8`, supplied VX logo).
+- Renamed all `LiveContainer*` directories, files, targets, frameworks, and schemes (`VYNEX/`, `VYNEXSwiftUI/`, `VYNEXShared.framework`, `VYNEXSwiftUI.framework`, `VYNEX.xcodeproj`, `VYNEX.xcscheme`, `VYNEXSwiftUI.xcscheme`) and updated every `#import`/`#include`/`dlopen` reference.
+- Repaired runtime regressions (restored `LiveContainerMain` symbol linkage, `hideLiveContainer` consistency, `#if defined(__arm64__)` guard in `dyld_bypass_validation.m`, unified App Group subfolder `VYNEX/`).
+- Implemented Core VYNEX services (`VYNEXRuntimeEngine`, `VYNEXIPAParser` with real ZIP header + `libarchive` extraction + Mach-O inspector, `VYNEXContainerManager` with real sizing/inspection/ZIP backup/restore/removal, `VYNEXDeviceInfoService` using public `utsname`/`sysctl`/`FileManager`/`mach_task_basic_info`/`DispatchSourceMemoryPressure`).
+- Redesigned complete 5-tab native SwiftUI interface (`Home`, `Library`, `Import`, `Device`, `Settings`) + `App Details`, Light & Dark adaptive theming, iPhone & iPad layouts, and anti-overlap / animation-safe layout polish.
+- Configured `.github/workflows/ios-build.yml` on `macos-latest`.
+- **Verified real Xcode build**: GitHub Actions run `#52058583833` (`iOS Build (Debug)`, Xcode 26.6 / Swift 6.3.3) **PASSED** for both `iOS Simulator (arm64)` and `Generic iOS Device (unsigned)` and uploaded artifact `vynex-Debug-52058583833-1`.
+- Completed engineering documentation (`README.md`, `CONTRIBUTING.md`, `LICENSE`, `NOTICE`, `docs/ARCHITECTURE.md`, `docs/REPOSITORY_AUDIT.md`, `docs/REBRANDING_REPORT.md`, `docs/BUILDING.md`, `docs/GITHUB_ACTIONS.md`, `docs/RUNTIME.md`, `docs/IPA_IMPORT.md`, `docs/DEVICE_INFORMATION.md`, `docs/TESTING.md`, `docs/PERFORMANCE.md`, `docs/KNOWN_LIMITATIONS.md`, `reports/BUILD_REPORT.md`).
 
-## IN_PROGRESS (Đang triển khai)
-- Thiết kế lại giao diện hoàn chỉnh (5 tab: Home, Library, Import, Device, Settings).
-- Device Information Center (thông số thiết bị, lưu trữ, bộ nhớ, hệ thống).
-- Luồng nhập IPA thực (document picker, kiểm tra lưu trữ, trích xuất metadata).
-- Runtime states: Not Imported, Ready, Launching, Running, Stopped, Failed, Unsupported.
-- Kiểm tra ổn định và hiệu năng (TESTING.md, PERFORMANCE.md).
+## IN_PROGRESS
+- Completion of GitHub Actions `iOS Build (Release)` archive job (`VYNEX.xcarchive.tar.gz`) on `macos-latest` arm64 runners (queued by GitHub macOS runner capacity; automatically re-triggered on `main`).
 
-## BLOCKED (Bị chặn)
-- Biên dịch iOS thực tế trong Codespaces (Linux, không có Xcode / iOS SDK). → Chỉ build qua GitHub Actions `macos-latest`.
-- Không thể chạy guest IPA trên iOS Simulator (hạn chế code signing). → Cần thiết bị thật.
-- Mọi iOS private API không được sử dụng.
+## BLOCKED
+- Local iOS compilation in GitHub Codespaces (Linux `x86_64` environment without macOS/Xcode/iOS SDK) — delegated to GitHub Actions `macos-latest`.
+- Signed installable `VYNEX.ipa` export in CI — requires user-provisioned Apple Developer signing secrets (`IOS_CERTIFICATE_BASE64`, `IOS_CERTIFICATE_PASSWORD`, `IOS_PROVISIONING_PROFILE_BASE64`, `IOS_TEAM_ID`, `IOS_EXPORT_OPTIONS`).
+- Guest IPA execution inside iOS Simulator — ARM64 guest execution requires a physical iOS device.
 
-## NOT_STARTED (Chưa bắt đầu)
-- Tests thực tế đã chạy thành công (TESTING.md ghi nhận test đã thực thi).
-- Build artifact thực tế từ GitHub Actions (chưa có run nào thành công do chưa có signing credentials trên repository này).
-- App Details page (Launch, Inspect, Manage data, Backup, Restore, Remove).
-- Library search/sort/filter.
-- Home dashboard với dữ liệu thực.
-- Xác nhận build thành công trên GitHub Actions (cần signing secrets từ người dùng).
-
-## Ghi chú
-VYNEX không tuyên bố hoàn thành dựa trên việc sinh code alone. Tất cả tính năng phải được kiểm tra và build thực tế trước khi đánh dấu là IMPLEMENTED.
+## NOT_STARTED
+- Automated `XCTest` unit/UI test target in `VYNEX.xcodeproj` (requires adding an XCTest bundle target in Xcode).
+- Physical iPhone/iPad end-to-end QA pass with signed IPA installation.

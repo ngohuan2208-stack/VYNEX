@@ -1,151 +1,46 @@
-<div align="center">
-   <img width="217" height="217" src="Resources/Assets.xcassets/VXLogo.imageset/VXLogo.png" alt="VYNEX Logo">
-</div>
-
-<div align="center">
-  <h1><b>VYNEX</b></h1>
-  <p><i>Run Beyond Limits.</i></p>
-  <p><b>iOS Application Virtualization &amp; IPA Runtime</b></p>
-</div>
-
 # VYNEX
 
-VYNEX is an iOS application virtualization and IPA runtime. It lets you run imported iOS apps (IPA files) inside a host container without installing them through the App Store, using the same on-device dynamic-loading architecture inherited from the upstream **LiveContainer** project.
+**Run Beyond Limits.**
 
-- **VYNEX is an app launcher / IPA runtime (not an emulator or hypervisor)** that runs iOS guest apps inside the VYNEX host process.
-- Import and manage unlimited IPA files with a single app identity (`com.vynex.app`), including multiple versions of the same app with separate data containers.
-- When JIT is available, code signing is entirely bypassed. Otherwise, guest apps are signed on-device with the certificate configured for VYNEX.
-- Bundle Identifier: `com.vynex.app`
-- Deployment target: iOS/iPadOS 15+ (multitasking requires iOS/iPadOS 16.0+)
-- Target devices: iPhone and iPad
+VYNEX is an iOS Application Virtualization & IPA Runtime built on top of the open-source [LiveContainer](https://github.com/LiveContainer/LiveContainer) runtime engine (AGPL-3.0). It combines LiveContainer's native Mach-O loader, `dyld` hooks, JIT/JIT-Less execution, and isolated app containers with a redesigned five-tab native SwiftUI interface, a real `libarchive`-backed IPA inspection and import pipeline, container backup/restore tooling, and a public-API Device Information Center.
 
-## Source attribution
+<p align="center">
+  <img src="screenshots/vynex_icon.png" alt="VYNEX VX Logo" width="128" />
+</p>
 
-VYNEX is a rebranded, reengineered fork of [**LiveContainer**](https://github.com/LiveContainer/LiveContainer) (owner: `LiveContainer`, license: AGPL-3.0). The core runtime, guest executable loader, Mach-O patching, dyld hooks, JIT/JIT-less execution, codesigning, and multitasking support are inherited from LiveContainer and preserved where functionally required.
+## Key Features
+- **Five-Tab Native iOS Interface**: `Home`, `Library`, `Import`, `Device`, and `Settings` designed with VYNEX's dark technical identity (`#111318`, `#191D26`, `#536DFE`, `#FFFFFF`, `#9299A8`) plus adaptive Light/Dark support for iPhone and iPad.
+- **Real IPA Import & Validation**: Native iOS Document Picker, streaming ZIP header verification, real free-storage pre-checks, `libarchive` extraction, `Info.plist` metadata & icon parsing, Mach-O architecture and FairPlay encryption inspection, and duplicate Bundle ID resolution.
+- **Application Management & Details**: Search, sort, and filter imported applications; launch via the preserved runtime engine; inspect bundle metadata, Mach-O slices, and entitlements; manage containers; create and restore ZIP container backups; and safely remove applications.
+- **Device Information Center**: Lightweight illustrative iPhone/iPad visualization plus live public-API hardware identity (`utsname` / `sysctlbyname("kern.osversion")`), asynchronous filesystem storage breakdown, physical RAM vs VYNEX process memory & GCD memory pressure monitoring, and runtime/JIT diagnostics.
+- **Automated iOS CI**: GitHub Actions macOS build workflow (`.github/workflows/ios-build.yml`) compiling iOS Simulator (arm64), Generic iOS Device (unsigned), and Release Archive / conditional signed IPA export.
 
-VYNEX does **not** claim that inherited source code was written entirely by VYNEX. Upstream copyright, license, and attribution notices are preserved. See `LICENSE`, `NOTICE`, `docs/REBRANDING_REPORT.md`, and `docs/REPOSITORY_AUDIT.md` for full details.
+## Project Structure
+- `VYNEX/` — Native bootstrapper, Mach-O utilities, `dyld` hooks, and guest hooks
+- `VYNEXSwiftUI/` — SwiftUI 5-tab UI (`Views/VYNEX/`), Core services (`Core/`), models, multitask support, and Security.framework signer
+- `LiveProcess/`, `LaunchAppExtension/`, `ShareExtension/`, `SideStoreSupport/`, `TweakLoader/` — Supporting extensions and runtime frameworks
+- `litehook/` — Git submodule for Mach-O symbol rebinding
+- `docs/` — Architecture, repository audit, rebranding report, runtime, IPA import, device information, building, GitHub Actions, testing, performance, known limitations, and roadmap
+- `reports/` — Baseline build, source integrity, git integrity, and CI build reports
 
-## Installation
+## Documentation
+- [Architecture](docs/ARCHITECTURE.md)
+- [Runtime Engine](docs/RUNTIME.md)
+- [IPA Import Pipeline](docs/IPA_IMPORT.md)
+- [Device Information Center](docs/DEVICE_INFORMATION.md)
+- [Building Locally](docs/BUILDING.md)
+- [GitHub Actions CI](docs/GITHUB_ACTIONS.md)
+- [Testing & Verification](docs/TESTING.md)
+- [Performance & Stability](docs/PERFORMANCE.md)
+- [Known Limitations](docs/KNOWN_LIMITATIONS.md)
+- [Rebranding Report](docs/REBRANDING_REPORT.md)
+- [Repository Audit](docs/REPOSITORY_AUDIT.md)
+- [Engineering Roadmap](docs/VYNEX_ROADMAP.md)
 
-VYNEX is built from source. There are no official VYNEX IPAs published yet.
+## Technical Honesty & Limitations
+VYNEX does not bypass Apple code signing or iOS sandbox rules. Guest IPA execution requires a physical iOS device and either an active external JIT enabler or a valid developer signing certificate configured for JIT-Less mode. FairPlay-encrypted App Store IPAs, restricted entitlements (Push Notifications, iCloud, CarPlay, VPN), and Simulator guest execution are not supported. See [Known Limitations](docs/KNOWN_LIMITATIONS.md).
 
-1. Clone this repository (and submodules): `git clone --recurse-submodules <this-repo>`
-2. Open `VYNEX.xcodeproj` in Xcode on macOS.
-3. Set a real `DEVELOPMENT_TEAM` in `xcconfigs/Global.xcconfig` (replace the placeholder `AAAAA11111`).
-4. Build and run on a physical iOS device (the simulator cannot run guest IPAs due to code-signing restrictions).
+## License & Attribution
+VYNEX is distributed under the **GNU Affero General Public License v3.0 (AGPL-3.0)** — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-For sideloading, install the built app via AltStore 2.0+ / SideStore 0.6.0+ or a comparable developer-install tool. See `docs/BUILDING.md` and `docs/GITHUB_ACTIONS.md` for automated CI builds.
-
-> [!CAUTION]
-> **Third-party builds.** All apps you import run inside VYNEX, so any build of VYNEX has full access to your imported app data, including sensitive information such as keychain items and login credentials. Only use builds you trust. The VYNEX project does not provide support for issues in unofficial third-party builds.
-
-## Requirements
-
-- iOS / iPadOS 15+
-  - Multitasking requires iOS / iPadOS 16.0+
-- Xcode 16+ on macOS (GitHub Actions `macos-latest` runners are used for CI)
-- AltStore 2.0+ / SideStore 0.6.0+ (for sideloading builds)
-
-## Features & Guides
-
-### Importing Apps
-- Open VYNEX, use the **Import** tab to select IPA files via the native document picker.
-- VYNEX validates the archive, inspects its structure, reads `Info.plist`, extracts the app icon and bundle metadata, checks available storage, and prepares the app container.
-- Choose the app you want to launch in the **Library** tab.
-- Long-press an app to manage its data, back up, restore, or remove it.
-
-### [Device Information Center](docs/DEVICE_INFORMATION.md)
-A dedicated Device tab displays real system information: device model, hardware identifier, iOS version/build, screen dimensions, storage usage, memory, and runtime/JIT diagnostics.
-
-### Five navigation tabs
-1. **Home** — dashboard with VYNEX branding, app count, recent apps, quick import, runtime status, storage summary.
-2. **Library** — imported app management with icons, names, bundle IDs, versions, search/sort/filter, and detail pages.
-3. **Import** — real IPA import workflow.
-4. **Device** — system information dashboard.
-5. **Settings** — app and runtime configuration.
-
-## Compatibility
-
-Unfortunately, not all IPA files run in VYNEX. See `docs/KNOWN_LIMITATIONS.md` and the upstream [compatibility list](https://github.com/LiveContainer/LiveContainer/labels/compatibility). If an app is not listed, it may still run; if it does not work, please open an issue against this repository.
-
-## Building
-
-Open `VYNEX.xcodeproj` in Xcode, set your Apple Developer Team ID in `xcconfigs/Global.xcconfig`, and compile. CI builds run on GitHub Actions `macos-latest` runners via `.github/workflows/ios-build.yml`. See `docs/BUILDING.md` for details.
-
-## Project structure
-
-### Main executable (`LiveContainer/`)
-- Core runtime: guest environment setup, Mach-O patching, guest app loading, fallback to the SwiftUI management UI when no guest is selected.
-- Inherited from LiveContainer; preserved where functionally required.
-
-### `LiveContainerSwiftUI/`
-- SwiftUI management interface (rewrite by @hugeBlack).
-- VYNEX 5-tab UI (Home, Library, Import, Device, Settings) replaces the legacy views.
-- `Localizable.xcstrings` provides multilingual support.
-
-### `LiveProcess/`, `LaunchAppExtension/`, `ShareExtension/`
-- App extensions for JIT attach/multitasking, App Intents, and the share sheet.
-
-### `TweakLoader/`
-- Tweak injector that loads CydiaSubstrate and guest tweaks.
-
-### `codesign/`
-- Uses Apple's Security.framework to sign apps and tweaks on-device (replaces ZSign/OpenSSL).
-
-### `Resources/Assets.xcassets/`
-- VX logo app icon and VYNEX theme colors (`VYBackground`, `VYSurface`, `VYTextSecondary`, `VYAccent`).
-
-## How it works
-
-VYNEX uses the same on-device dynamic-loading architecture as LiveContainer:
-
-### Patching the guest executable
-- Patch the `__PAGEZERO` segment (`vmaddr` → `0xFFFFC000`, `vmsize` → `0x4000`)
-- Change the Mach-O type `MH_EXECUTE` → `MH_DYLIB`
-- Inject a load command to load `TweakLoader.dylib`
-
-### Patching `@executable_path`
-- Hook `dyld4::APIs::_NSGetExecutablePath`
-- Redirect `NSBundle.mainBundle`, `NSUserDefaults`, `FileManager`, `SecItem`, and other guest hooks
-- Bypass library validation when JIT is available
-
-### Launching
-- `dlopen` the patched guest executable and jump to its entry point
-- The guest app calls `UIApplicationMain` and runs like any other iOS app
-
-### Multi-account & keychain separation
-128 keychain access groups are created in `entitlements.xml` and allocated per container, allowing up to 128 separate data containers per app with distinct keychain groups.
-
-## Limitations
-
-- Guest app entitlements are not applied to the host app.
-- App permissions are globally applied.
-- Guest app containers are not sandboxed (one guest app can access other guests' data).
-- App extensions are not supported inside guests (VYNEX itself is sandboxed).
-- Remote push notifications do not work for guest apps.
-- Not every IPA can run; code signing, provisioning, entitlements, App Groups, Keychain, extensions, background execution, and JIT all have iOS-imposed restrictions. See `docs/KNOWN_LIMITATIONS.md`.
-
-## License
-
-This project is licensed under the [GNU Affero General Public License v3.0](LICENSE). The upstream LiveContainer project (AGPL-3.0) copyright and license notices are preserved.
-
-## Credits
-
-VYNEX builds on the following upstream and third-party work:
-
-- Upstream project: [**LiveContainer**](https://github.com/LiveContainer/LiveContainer) (AGPL-3.0)
-- [xpn's blogpost: Restoring Dyld Memory Loading](https://blog.xpnsec.com/restoring-dyld-memory-loading)
-- [LinusHenze's CFastFind](https://github.com/pinauten/PatchfinderUtils/blob/master/Sources/CFastFind/CFastFind.c) (MIT)
-- [litehook](https://github.com/LiveContainer/litehook) (MIT) — git submodule
-- @haxi0 & @m1337v for the original icon
-- @Vishram1123 for the initial shortcut implementation
-- @hugeBlack for the SwiftUI contribution
-- @Staubgeborener for automatic AltStore/SideStore source updater
-- @fkunn1326 for improved app hiding
-- @slds1 for dynamic color feature
-- @Vishram1123 for iOS 26+ JIT script support
-- @StephenDev0 for AltStore source support
-- @SideStore for P12 parsing code
-- @claration for the original Security.framework signer implementation
-
-The supplied **VX logo** (`Resources/Assets.xcassets/VXLogo.imageset/VXLogo.png`) is the official VYNEX branding mark.
+VYNEX is a derivative work of [LiveContainer](https://github.com/LiveContainer/LiveContainer) by Duy Tran (`khanhduytran0`) and the LiveContainer contributors. All mandatory upstream copyright notices, license obligations, and third-party attributions (`litehook`, `libarchive`, `swift-asn1`) are preserved.
