@@ -264,18 +264,10 @@ enum VYNEXIPAParser {
                 }
 
                 progressHandler(0.75, "Inspecting Payload and Info.plist…")
-                let payloadDir = stagingDir.appendingPathComponent("Payload", isDirectory: true)
-                var isDir: ObjCBool = false
-                guard fm.fileExists(atPath: payloadDir.path, isDirectory: &isDir), isDir.boolValue else {
+                guard let appBundleURL = resolveAppBundleURL(in: stagingDir, fileManager: fm) else {
                     throw VYNEXImportError.missingPayloadDirectory
                 }
-
-                let payloadEntries = try fm.contentsOfDirectory(atPath: payloadDir.path)
-                guard let appBundleName = payloadEntries.first(where: { $0.hasSuffix(".app") }) else {
-                    throw VYNEXImportError.missingAppBundle
-                }
-
-                let appBundleURL = payloadDir.appendingPathComponent(appBundleName, isDirectory: true)
+                let appBundleName = appBundleURL.lastPathComponent
                 let infoPlistURL = appBundleURL.appendingPathComponent("Info.plist")
                 guard let infoDict = NSDictionary(contentsOf: infoPlistURL) as? [String: Any] else {
                     throw VYNEXImportError.missingInfoPlist
@@ -468,6 +460,53 @@ enum VYNEXIPAParser {
             signingWarning: signingWarning,
             installedPath: destinationURL
         )
+    }
+
+    private static func resolveAppBundleURL(in stagingDir: URL, fileManager fm: FileManager) -> URL? {
+        func findApp(in directory: URL) -> URL? {
+            guard let items = try? fm.contentsOfDirectory(atPath: directory.path) else { return nil }
+            guard let appName = items.first(where: { $0.lowercased().hasSuffix(".app") }) else { return nil }
+            let url = directory.appendingPathComponent(appName, isDirectory: true)
+            var isDir: ObjCBool = false
+            return (fm.fileExists(atPath: url.path, isDirectory: &isDir) && isDir.boolValue) ? url : nil
+        }
+
+        // 1. Standard Payload/ (exact or case-insensitive)
+        if let topLevel = try? fm.contentsOfDirectory(atPath: stagingDir.path) {
+            if let payloadName = topLevel.first(where: { $0.lowercased() == "payload" }) {
+                let payloadURL = stagingDir.appendingPathComponent(payloadName, isDirectory: true)
+                var isDir: ObjCBool = false
+                if fm.fileExists(atPath: payloadURL.path, isDirectory: &isDir), isDir.boolValue,
+                   let appURL = findApp(in: payloadURL) {
+                    return appURL
+                }
+            }
+
+            // 2. Direct .app at archive root
+            if let rootApp = findApp(in: stagingDir) {
+                return rootApp
+            }
+
+            // 3. Single wrapper directory containing Payload/ or .app
+            let visibleDirs = topLevel.filter { name in
+                guard !name.hasPrefix("."), name != "__MACOSX" else { return false }
+                let full = stagingDir.appendingPathComponent(name, isDirectory: true)
+                var isDir: ObjCBool = false
+                return fm.fileExists(atPath: full.path, isDirectory: &isDir) && isDir.boolValue
+            }
+            for dirName in visibleDirs {
+                let wrapperURL = stagingDir.appendingPathComponent(dirName, isDirectory: true)
+                if let nested = try? fm.contentsOfDirectory(atPath: wrapperURL.path),
+                   let payloadName = nested.first(where: { $0.lowercased() == "payload" }),
+                   let appURL = findApp(in: wrapperURL.appendingPathComponent(payloadName, isDirectory: true)) {
+                    return appURL
+                }
+                if let appURL = findApp(in: wrapperURL) {
+                    return appURL
+                }
+            }
+        }
+        return nil
     }
 
     static func cleanupStaging(_ staged: VYNEXStagedIPA?) {
