@@ -286,10 +286,16 @@ private struct VYDeviceVisualizationCard: View {
                     }
                     .compositingGroup()
                     .rotation3DEffect(
-                        .degrees(isAngled ? 10 : 0),
+                        .degrees(showBack ? 0 : 180),
+                        axis: (x: 0, y: 1, z: 0),
+                        perspective: 0.55
+                    )
+                    .rotation3DEffect(
+                        .degrees(isAngled ? 12 : 0),
                         axis: (x: 0.15, y: 1, z: 0),
                         perspective: 0.6
                     )
+                    .animation(.spring(response: 0.55, dampingFraction: 0.78), value: showBack)
                     .animation(.spring(response: 0.45, dampingFraction: 0.82), value: isAngled)
                 }
                 .frame(maxWidth: .infinity)
@@ -299,7 +305,7 @@ private struct VYDeviceVisualizationCard: View {
                     isAngled.toggle()
                 }
 
-                VStack(spacing: 4) {
+                VStack(spacing: 6) {
                     Text(identity.modelName)
                         .font(VYNEXFont.headline)
                         .foregroundColor(.vyTextPrimary)
@@ -308,23 +314,30 @@ private struct VYDeviceVisualizationCard: View {
                         .font(VYNEXFont.monoCaption)
                         .foregroundColor(.vySecondaryText)
                         .multilineTextAlignment(.center)
-                    Button {
-                        showBack.toggle()
-                    } label: {
-                        Label(showBack ? "Show Front" : "Show Back", systemImage: "iphone.gen3")
-                            .font(VYNEXFont.caption.weight(.semibold))
-                            .foregroundColor(.vyPrimary)
+                    HStack(spacing: 16) {
+                        Button {
+                            withAnimation(.spring(response: 0.55, dampingFraction: 0.78)) {
+                                showBack.toggle()
+                            }
+                        } label: {
+                            Label(showBack ? "Show Front" : "Show Back", systemImage: "iphone.gen3")
+                                .font(VYNEXFont.caption.weight(.semibold))
+                                .foregroundColor(.vyPrimary)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) {
+                                isAngled.toggle()
+                            }
+                        } label: {
+                            Label(isAngled ? "Reset Angle" : "3D Tilt", systemImage: "rotate.3d")
+                                .font(VYNEXFont.caption.weight(.semibold))
+                                .foregroundColor(.vyPrimary)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
-                    Button {
-                        isAngled.toggle()
-                    } label: {
-                        Label(isAngled ? "Reset Angle" : "Toggle Perspective", systemImage: "rotate.3d")
-                            .font(VYNEXFont.caption.weight(.semibold))
-                            .foregroundColor(.vyPrimary)
-                            .padding(.top, 2)
-                    }
-                    .buttonStyle(.plain)
+                    .padding(.top, 2)
                     Text("Illustrative device model (not an Apple CAD asset).")
                         .font(VYNEXFont.caption2)
                         .foregroundColor(.vySecondaryText)
@@ -347,55 +360,164 @@ private struct VYDeviceVisualizationCard: View {
         return 1
     }
 
+    private var isProModel: Bool {
+        identity.modelName.contains("Pro")
+    }
+
     private var backColor: Color {
-        let n = identity.modelName
-        if n.contains("Pro") { return Color(red: 0.55, green: 0.53, blue: 0.50) }
+        if isProModel { return Color(red: 0.55, green: 0.53, blue: 0.50) }
         return Color(red: 0.30, green: 0.36, blue: 0.48)
     }
 
     private func lens(_ d: CGFloat) -> some View {
-        Circle().fill(Color.black)
-            .frame(width: d, height: d)
-            .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 2))
-            .overlay(Circle().fill(Color.vyPrimary.opacity(0.25)).frame(width: d * 0.4, height: d * 0.4))
+        ZStack {
+            Circle()
+                .fill(Color(red: 0.06, green: 0.06, blue: 0.08))
+                .frame(width: d, height: d)
+                .overlay(
+                    Circle()
+                        .stroke(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.45), Color.white.opacity(0.1)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 2
+                        )
+                )
+            Circle()
+                .fill(Color.black)
+                .frame(width: d * 0.68, height: d * 0.68)
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [Color.vyPrimary.opacity(0.42), Color(red: 0.05, green: 0.1, blue: 0.25).opacity(0.8), .black],
+                        center: .topLeading,
+                        startRadius: 1,
+                        endRadius: d * 0.35
+                    )
+                )
+                .frame(width: d * 0.46, height: d * 0.46)
+            Circle()
+                .fill(Color.white.opacity(0.55))
+                .frame(width: d * 0.13, height: d * 0.13)
+                .offset(x: -d * 0.1, y: -d * 0.1)
+        }
+    }
+
+    private var cameraFlashAndMic: some View {
+        VStack(spacing: 5) {
+            Circle()
+                .fill(Color(red: 1.0, green: 0.94, blue: 0.78))
+                .frame(width: 9, height: 9)
+                .overlay(Circle().stroke(Color.white.opacity(0.4), lineWidth: 0.75))
+            if isProModel {
+                Circle()
+                    .fill(Color.black.opacity(0.85))
+                    .frame(width: 9, height: 9)
+                    .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 0.75))
+            } else {
+                Circle()
+                    .fill(Color.black.opacity(0.75))
+                    .frame(width: 3.5, height: 3.5)
+            }
+        }
     }
 
     /// Back of the device (illustrative), shown for the current device only.
     private var backPanel: some View {
         ZStack {
             RoundedRectangle(cornerRadius: innerCorner, style: .continuous)
-                .fill(LinearGradient(colors: [backColor.opacity(0.95), backColor.opacity(0.65)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .fill(
+                    LinearGradient(
+                        colors: [backColor.opacity(0.95), backColor.opacity(0.68), backColor.opacity(0.82)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
                 .frame(width: frameWidth - 8, height: frameHeight - 8)
+                .overlay(
+                    RoundedRectangle(cornerRadius: innerCorner, style: .continuous)
+                        .stroke(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.28), Color.clear, Color.white.opacity(0.12)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 1
+                        )
+                )
+
+            // Subtle glass sheen diagonal highlight
+            RoundedRectangle(cornerRadius: innerCorner, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.12), Color.clear, Color.clear],
+                        startPoint: .topLeading,
+                        endPoint: .center
+                    )
+                )
+                .frame(width: frameWidth - 8, height: frameHeight - 8)
+
             VStack {
                 HStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color.black.opacity(0.28))
-                        .frame(width: lensCount == 3 ? 66 : (lensCount == 2 ? 58 : 36),
-                               height: lensCount == 3 ? 66 : (lensCount == 2 ? 58 : 36))
+                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                        .fill(backColor.opacity(0.85))
+                        .frame(
+                            width: lensCount == 3 ? 68 : (lensCount == 2 ? 60 : 44),
+                            height: lensCount == 3 ? 68 : (lensCount == 2 ? 60 : 38)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                .fill(Color.black.opacity(0.22))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                .stroke(Color.white.opacity(0.22), lineWidth: 1)
+                        )
+                        .shadow(color: .black.opacity(0.35), radius: 5, x: 0, y: 2)
                         .overlay(
                             Group {
                                 if lensCount == 3 {
-                                    VStack(spacing: 4) {
-                                        HStack(spacing: 4) { lens(24); lens(24) }
-                                        lens(24)
+                                    HStack(spacing: 4) {
+                                        VStack(spacing: 6) {
+                                            lens(25)
+                                            lens(25)
+                                        }
+                                        VStack(spacing: 6) {
+                                            cameraFlashAndMic
+                                            lens(25)
+                                        }
                                     }
                                 } else if lensCount == 2 {
-                                    VStack(spacing: 4) { lens(24); lens(24) }
-                                } else { lens(24) }
+                                    HStack(spacing: 6) {
+                                        VStack(spacing: 5) {
+                                            lens(23)
+                                            lens(23)
+                                        }
+                                        cameraFlashAndMic
+                                    }
+                                } else {
+                                    HStack(spacing: 6) {
+                                        lens(22)
+                                        cameraFlashAndMic
+                                    }
+                                }
                             }
                         )
                     Spacer()
                 }
-                .padding(.leading, 12).padding(.top, 12)
+                .padding(.leading, 12)
+                .padding(.top, 12)
                 Spacer()
                 Image(systemName: "apple.logo")
-                    .font(.system(size: 26))
-                    .foregroundColor(.white.opacity(0.8))
+                    .font(.system(size: 28))
+                    .foregroundColor(.white.opacity(0.82))
+                    .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
                 Spacer()
                 Text(identity.modelName)
-                    .font(.system(size: 8, weight: .medium))
-                    .foregroundColor(.white.opacity(0.6))
+                    .font(.system(size: 8.5, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.68))
                     .padding(.bottom, 10)
             }
             .frame(width: frameWidth - 8, height: frameHeight - 8)

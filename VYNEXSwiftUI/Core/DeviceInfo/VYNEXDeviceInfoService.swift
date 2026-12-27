@@ -297,30 +297,24 @@ final class VYNEXDeviceInfoService: ObservableObject {
         if UIDevice.current.userInterfaceIdiom == .pad {
             return .classic
         }
-        let topInset = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap { $0.windows }
-            .first(where: { $0.isKeyWindow })?
-            .safeAreaInsets.top ?? 0
-
-        if topInset >= 52 {
-            return .dynamicIsland
+        // Determine cutout style purely from hardware identifier without querying UIWindow.safeAreaInsets,
+        // which re-enters SwiftUI's ViewGraph on iOS 27 during singleton initialization.
+        if baseIdentifier == "iPhone12,8" || baseIdentifier == "iPhone14,6" {
+            return .classic // iPhone SE (2nd / 3rd generation)
         }
-        if topInset >= 44 {
-            return .notch
+        if baseIdentifier == "iPhone17,5" {
+            return .notch // iPhone 16e
         }
-        // Fallback heuristic from hardware identifier when window inset is not yet laid out
-        if baseIdentifier.hasPrefix("iPhone15,") || baseIdentifier.hasPrefix("iPhone16,") ||
-            baseIdentifier.hasPrefix("iPhone17,") || baseIdentifier.hasPrefix("iPhone18,") {
-            return .dynamicIsland
-        }
-        if baseIdentifier.hasPrefix("iPhone10,3") || baseIdentifier.hasPrefix("iPhone10,6") ||
-            baseIdentifier.hasPrefix("iPhone11,") || baseIdentifier.hasPrefix("iPhone12,") ||
-            baseIdentifier.hasPrefix("iPhone13,") || baseIdentifier.hasPrefix("iPhone14,") {
-            if baseIdentifier == "iPhone12,8" || baseIdentifier == "iPhone14,6" {
-                return .classic // iPhone SE 2nd / 3rd gen
+        if baseIdentifier.hasPrefix("iPhone") {
+            let majorStr = baseIdentifier.dropFirst(6).prefix(while: { $0.isNumber })
+            if let major = Int(majorStr) {
+                if major >= 15 {
+                    return .dynamicIsland
+                }
+                if major >= 11 || baseIdentifier == "iPhone10,3" || baseIdentifier == "iPhone10,6" {
+                    return .notch
+                }
             }
-            return .notch
         }
         return .classic
     }
