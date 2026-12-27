@@ -20,9 +20,9 @@ Runs both **Debug** and **Release** inside a single `macos-latest` job (avoiding
 7. **Release**: Build iOS Simulator (`arm64`) + Generic iOS Device (unsigned)
 8. **Release Archive & Export**:
    - **When signing secrets are present**: Imports `.p12` certificate into a temporary keychain, installs `.mobileprovision`, builds signed `VYNEX.xcarchive`, and exports `VYNEX.ipa` (if `IOS_EXPORT_OPTIONS` is provided), then deletes temporary credentials/keychain.
-   - **When signing secrets are absent**: Builds unsigned `VYNEX.xcarchive` and clearly reports that unsigned artifacts are **not** ready-to-install IPAs.
-9. Packages `build/VYNEX.xcarchive.tar.gz`
-10. Uploads a single uniquely named artifact `vynex-ios-build-<run_id>-<run_attempt>` (retention: 30 days)
+   - **When signing secrets are absent**: Builds unsigned `VYNEX.xcarchive` and packages `VYNEX-unsigned.ipa` (`Payload/VYNEX.app`, clearly marked unsigned — requires re-signing via SideStore / AltStore / Sideloadly before installing on iOS).
+9. Packages `build/VYNEX.xcarchive.tar.gz` and `build/VYNEX-unsigned.ipa`
+10. Uploads full build artifact `vynex-ios-build-<run_id>-<run_attempt>` plus standalone `VYNEX-unsigned-ipa-<run_id>-<run_attempt>` (retention: 30 days)
 11. Writes a structured Markdown build summary to `$GITHUB_STEP_SUMMARY`
 
 ## Optional Signing Secrets

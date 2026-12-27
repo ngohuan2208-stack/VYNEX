@@ -205,14 +205,27 @@ jobs:
               | tee BuildLog_Archive_Release.log
           fi
 
-      - name: 11. Package archive for artifact upload
+      - name: 11. Package archive and unsigned IPA for artifact upload
+        id: package_artifacts
         if: steps.archive_export.outcome == 'success'
         run: |
           if [ -d "build/VYNEX.xcarchive" ]; then
             tar -czf "build/VYNEX.xcarchive.tar.gz" -C build "VYNEX.xcarchive"
           fi
 
-      - name: 12. Upload build artifacts
+          if [ "${{ steps.archive_export.outputs.ipa_exported }}" != "true" ] && [ -d "build/VYNEX.xcarchive/Products/Applications/VYNEX.app" ]; then
+            rm -rf build/unsigned_ipa build/VYNEX-unsigned.ipa
+            mkdir -p build/unsigned_ipa/Payload
+            cp -a "build/VYNEX.xcarchive/Products/Applications/VYNEX.app" "build/unsigned_ipa/Payload/VYNEX.app"
+            (cd build/unsigned_ipa && zip -r -y "../VYNEX-unsigned.ipa" Payload -x "._*" -x ".DS_Store" -x "__MACOSX")
+            rm -rf build/unsigned_ipa
+            ls -lh build/VYNEX-unsigned.ipa
+            echo "unsigned_ipa_packaged=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "unsigned_ipa_packaged=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 12. Upload build logs and archive
         uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -222,10 +235,20 @@ jobs:
             BuildLog_*.log
             build/VYNEX.xcarchive.tar.gz
             build/VYNEX.ipa
+            build/VYNEX-unsigned.ipa
           if-no-files-found: warn
           retention-days: 30
 
-      - name: 13. Generate build summary
+      - name: 13. Upload standalone VYNEX-unsigned.ipa (for sideloading)
+        uses: actions/upload-artifact@v4
+        if: steps.package_artifacts.outputs.unsigned_ipa_packaged == 'true'
+        with:
+          name: VYNEX-unsigned-ipa-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/VYNEX-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: 14. Generate build summary
         if: always()
         run: |
           {
@@ -239,10 +262,15 @@ jobs:
             echo "| Release — iOS Simulator (arm64) | ${{ steps.release_simulator.outcome }} |"
             echo "| Release — Generic iOS Device (Unsigned) | ${{ steps.release_device.outcome }} |"
             echo "| Release — Archive / Export | ${{ steps.archive_export.outcome }} |"
+            echo "| Package Archive / Unsigned IPA | ${{ steps.package_artifacts.outcome }} |"
             echo ""
             echo "- **Signing mode:** ${{ steps.archive_export.outputs.signing_mode || 'unsigned' }}"
             echo "- **Signed IPA exported:** ${{ steps.archive_export.outputs.ipa_exported || 'false' }}"
-            echo "- **Artifact:** \`vynex-ios-build-${{ github.run_id }}-${{ github.run_attempt }}\`"
+            echo "- **Unsigned IPA packaged (sideload-ready after signing):** ${{ steps.package_artifacts.outputs.unsigned_ipa_packaged || 'false' }}"
+            echo "- **Full Build Artifact:** \`vynex-ios-build-${{ github.run_id }}-${{ github.run_attempt }}\`"
+            if [ "${{ steps.package_artifacts.outputs.unsigned_ipa_packaged }}" = "true" ]; then
+              echo "- **Standalone Unsigned IPA Artifact:** \`VYNEX-unsigned-ipa-${{ github.run_id }}-${{ github.run_attempt }}\` (\`VYNEX-unsigned.ipa\`)"
+            fi
             echo ""
-            echo "> Unsigned builds verify compilation and linking only; they are **not** ready-to-install signed IPAs."
+            echo "> **Notice:** \`VYNEX-unsigned.ipa\` is **unsigned** and must be re-signed with a sideloader (e.g. SideStore, AltStore, Sideloadly) or installed on a compatible environment before running on a physical iOS device."
           } >> "$GITHUB_STEP_SUMMARY"
