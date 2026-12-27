@@ -188,7 +188,7 @@ extension LCAppModel: Identifiable {
 @MainActor
 final class VYNEXRuntimeService: ObservableObject {
     static let shared = VYNEXRuntimeService()
-    static let launchModeDefaultsKey = "VYNEXDefaultLaunchMode"
+    nonisolated static let launchModeDefaultsKey = "VYNEXDefaultLaunchMode"
 
     @Published private(set) var statesByAppID: [String: VYNEXRuntimeState] = [:]
     @Published private(set) var recentActivities: [VYNEXActivityEvent] = []

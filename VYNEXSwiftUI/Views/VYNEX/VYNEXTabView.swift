@@ -150,7 +150,7 @@ struct VYNEXTabView: View {
         case "vynex-launch", "livecontainer-launch":
             if let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
                let bundleName = comps.queryItems?.first(where: { $0.name == "bundle-name" })?.value,
-               let target = (sharedModel.apps + sharedModel.hiddenApps).first(where: {
+               let target = sharedModel.apps.first(where: {
                    $0.appInfo.relativeBundlePath == bundleName || $0.bundleIdentifier == bundleName
                }) {
                 Task {

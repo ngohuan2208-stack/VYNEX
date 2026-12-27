@@ -505,8 +505,7 @@ enum VYNEXIPAParser {
             let name = url.lastPathComponent
             let isVynexTemp = name.hasPrefix("VYNEX_IPA_") ||
                 name.hasPrefix("VYNEX_Restore_") ||
-                name.hasPrefix("VYNEX_Rollback_") ||
-                name.hasSuffix(".zip")
+                name.hasPrefix("VYNEX_Rollback_")
             guard isVynexTemp else { continue }
             let vals = try? url.resourceValues(forKeys: [.contentModificationDateKey, .isDirectoryKey, .fileSizeKey])
             if age > 0, let mod = vals?.contentModificationDate, mod > cutoff {
