@@ -30,6 +30,12 @@ struct VYNEXDeviceView: View {
                     memoryDashboardSection
                     systemDashboardSection
 
+                    Text("This project is inspired by and built on the core source of LiveContainer.")
+                        .font(VYNEXFont.caption2)
+                        .foregroundColor(.vySecondaryText)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+
                     VYPrimaryButton(
                         title: deviceService.isRefreshingStorage ? "Refreshing Telemetry…" : "Refresh Device Telemetry",
                         systemImage: "arrow.clockwise",
@@ -131,6 +137,12 @@ struct VYNEXDeviceView: View {
             VYSectionHeader(title: "Memory Dashboard", trailing: mem.memoryPressureLabel)
             VYCard {
                 VStack(alignment: .leading, spacing: 2) {
+                    VYProgressBar(
+                        fraction: mem.physicalMemoryBytes > 0
+                            ? min(1, Double(mem.processFootprintBytes ?? 0) / Double(mem.physicalMemoryBytes)) : 0,
+                        tint: .vyPrimary
+                    )
+                    .padding(.bottom, 6)
                     VYInfoRow(
                         title: "Device Physical RAM",
                         value: VYNEXStorageCalculator.formatMemoryBytes(mem.physicalMemoryBytes)
@@ -204,6 +216,7 @@ private struct VYDeviceVisualizationCard: View {
     let storage: VYNEXStorageSnapshot?
 
     @State private var isAngled = false
+    @State private var showBack = true
 
     private var frameWidth: CGFloat { identity.isPad ? 184 : 148 }
     private var frameHeight: CGFloat { identity.isPad ? 244 : 292 }
@@ -251,21 +264,25 @@ private struct VYDeviceVisualizationCard: View {
                             )
                             .shadow(color: Color.vyPrimary.opacity(0.16), radius: 14, y: 6)
 
-                        // Screen glass area
-                        RoundedRectangle(cornerRadius: innerCorner, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        Color(red: 0x11 / 255.0, green: 0x13 / 255.0, blue: 0x18 / 255.0),
-                                        Color(red: 0x19 / 255.0, green: 0x1D / 255.0, blue: 0x26 / 255.0)
-                                    ],
-                                    startPoint: .top,
-                                    endPoint: .bottom
+                        if showBack {
+                            backPanel
+                        } else {
+                            // Screen glass area
+                            RoundedRectangle(cornerRadius: innerCorner, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [
+                                            Color(red: 0x11 / 255.0, green: 0x13 / 255.0, blue: 0x18 / 255.0),
+                                            Color(red: 0x19 / 255.0, green: 0x1D / 255.0, blue: 0x26 / 255.0)
+                                        ],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
                                 )
-                            )
-                            .frame(width: frameWidth - 12, height: frameHeight - 12)
-                            .overlay(screenContent)
-                            .clipShape(RoundedRectangle(cornerRadius: innerCorner, style: .continuous))
+                                .frame(width: frameWidth - 12, height: frameHeight - 12)
+                                .overlay(screenContent)
+                                .clipShape(RoundedRectangle(cornerRadius: innerCorner, style: .continuous))
+                        }
                     }
                     .compositingGroup()
                     .rotation3DEffect(
@@ -292,6 +309,14 @@ private struct VYDeviceVisualizationCard: View {
                         .foregroundColor(.vySecondaryText)
                         .multilineTextAlignment(.center)
                     Button {
+                        showBack.toggle()
+                    } label: {
+                        Label(showBack ? "Show Front" : "Show Back", systemImage: "iphone.gen3")
+                            .font(VYNEXFont.caption.weight(.semibold))
+                            .foregroundColor(.vyPrimary)
+                    }
+                    .buttonStyle(.plain)
+                    Button {
                         isAngled.toggle()
                     } label: {
                         Label(isAngled ? "Reset Angle" : "Toggle Perspective", systemImage: "rotate.3d")
@@ -308,6 +333,72 @@ private struct VYDeviceVisualizationCard: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, VYNEXSpacing.xs)
+        }
+    }
+
+    private var lensCount: Int {
+        let name = identity.modelName
+        if name.contains("Pro") { return 3 }
+        let id = identity.hardwareIdentifier
+        if id.hasPrefix("iPhone"),
+           let major = Int(id.dropFirst(6).prefix(while: { $0.isNumber })) {
+            return major >= 12 ? 2 : 1
+        }
+        return 1
+    }
+
+    private var backColor: Color {
+        let n = identity.modelName
+        if n.contains("Pro") { return Color(red: 0.55, green: 0.53, blue: 0.50) }
+        return Color(red: 0.30, green: 0.36, blue: 0.48)
+    }
+
+    private func lens(_ d: CGFloat) -> some View {
+        Circle().fill(Color.black)
+            .frame(width: d, height: d)
+            .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 2))
+            .overlay(Circle().fill(Color.vyPrimary.opacity(0.25)).frame(width: d * 0.4, height: d * 0.4))
+    }
+
+    /// Back of the device (illustrative), shown for the current device only.
+    private var backPanel: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: innerCorner, style: .continuous)
+                .fill(LinearGradient(colors: [backColor.opacity(0.95), backColor.opacity(0.65)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: frameWidth - 8, height: frameHeight - 8)
+            VStack {
+                HStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color.black.opacity(0.28))
+                        .frame(width: lensCount == 3 ? 66 : (lensCount == 2 ? 58 : 36),
+                               height: lensCount == 3 ? 66 : (lensCount == 2 ? 58 : 36))
+                        .overlay(
+                            Group {
+                                if lensCount == 3 {
+                                    VStack(spacing: 4) {
+                                        HStack(spacing: 4) { lens(24); lens(24) }
+                                        lens(24)
+                                    }
+                                } else if lensCount == 2 {
+                                    VStack(spacing: 4) { lens(24); lens(24) }
+                                } else { lens(24) }
+                            }
+                        )
+                    Spacer()
+                }
+                .padding(.leading, 12).padding(.top, 12)
+                Spacer()
+                Image(systemName: "apple.logo")
+                    .font(.system(size: 26))
+                    .foregroundColor(.white.opacity(0.8))
+                Spacer()
+                Text(identity.modelName)
+                    .font(.system(size: 8, weight: .medium))
+                    .foregroundColor(.white.opacity(0.6))
+                    .padding(.bottom, 10)
+            }
+            .frame(width: frameWidth - 8, height: frameHeight - 8)
         }
     }
 
