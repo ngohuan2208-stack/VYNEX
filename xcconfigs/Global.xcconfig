@@ -1,0 +1,10 @@
+//
+//  Global.xcconfig
+//  VyNEX
+//
+
+VYNEX_BUNDLE_IDENTIFIER = com.vynex.app
+APP_GROUP_VYNEX = group.com.vynex.app
+
+APP_GROUP_SIDESTORE = group.com.SideStore.SideStore
+APP_GROUP_ALTSTORE = group.com.rileytestut.AltStore

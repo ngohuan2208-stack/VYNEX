@@ -1,0 +1,32 @@
+VYNEX — Thông báo về nguồn gốc và giấy phép của các thành phần thứ ba
+
+VYNEX là một dự án mới được xây dựng dựa trên mã nguồn từ LiveContainer (https://github.com/LiveContainer/LiveContainer), cấp phép GNU Affero General Public License v3.0 (AGPL-3.0).
+
+Các thành phần bên thứ ba được tích hợp trong VYNEX:
+
+1. LiveContainer (nguồn chính) — AGPL-3.0
+   - URL: https://github.com/LiveContainer/LiveContainer
+   - Mã gốc được giữ nguyên bản quyền và thông tin giấy phép của tác giả ban đầu.
+
+2. litehook (git submodule) — MIT License
+   - URL: https://github.com/LiveContainer/litehook
+   - Được dùng trong runtime cho việc hook hàm.
+
+3. CydiaSubstrate.framework (nhúng trong Resources/Frameworks/) — có LICENSE riêng đi kèm
+   - Được dùng cho việc tiêm tweak.
+
+4. fishhook (khai báo trong .gitmodules, không có gitlink trong HEAD) — MIT License
+   - URL: https://github.com/facebook/fishhook (gốc)
+
+5. SwiftASN1 (SPM dependency) — Apache License 2.0
+   - Được Apple cung cấp, dùng trong LiveContainerSwiftUI cho codesign.
+
+6. CFastFind (LinusHenze) — MIT License
+   - URL: https://github.com/pinauten/PatchfinderUtils
+
+VYNEX không主張 mã kế thừa được viết hoàn toàn bởi VYNEX. Tất cả bản quyền, thông báo giấy phép, và yêu cầu ghi nguồn của các phần mềm thứ ba được bảo toàn đầy đủ.
+
+Xem thêm:
+- LICENSE (giấy phép chính của VYNEX, AGPL-3.0)
+- docs/REBRANDING_REPORT.md
+- docs/REPOSITORY_AUDIT.md

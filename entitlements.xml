@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>application-identifier</key>
+	<string>$(DEVELOPMENT_TEAM).$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>com.apple.developer.team-identifier</key>
+	<string>$(DEVELOPMENT_TEAM)</string>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.vynex.app</string>
+		<string>$(APP_GROUP_SIDESTORE)</string>
+		<string>$(APP_GROUP_ALTSTORE)</string>
+	</array>
+	<key>get-task-allow</key>
+	<false/>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)com.vynex.app.shared</string>
+		<string>$(AppIdentifierPrefix)com.vynex.app.shared.1</string>
+		<string>$(AppIdentifierPrefix)com.vynex.app.shared.2</string>
+		<string>$(AppIdentifierPrefix)com.vynex.app.shared.3</string>
+		<string>$(AppIdentifierPrefix)com.vynex.app.shared.4</string>
+		<string>$(AppIdentifierPrefix)com.vynex.app.shared.5</string>
+		<string>$(AppIdentifierPrefix)com.vynex.app.shared.6</string>
+		<string>$(AppIdentifierPrefix)com.vynex.app.shared.7</string>
+		<string>$(AppIdentifierPrefix)com.vynex.app.shared.8</string>
+		<string>$(AppIdentifierPrefix)com.vynex.app.shared.9</string>
+		<string>$(AppIdentifierPrefix)com.vynex.app.shared.10</string>
+	</array>
+</dict>
+</plist>
