@@ -4,8 +4,8 @@
 //
 //  Created by s s on 2026/8/6.
 //
-#include "../LiveContainer/utils.h"
-#include "../LiveContainer/LCSharedUtils.h"
+#include "../VYNEX/utils.h"
+#include "../VYNEX/LCSharedUtils.h"
 #include "XPCServer.h"
 #import <sys/sysctl.h>
 #import <sys/utsname.h>

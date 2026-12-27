@@ -8,12 +8,12 @@
 #import <dlfcn.h>
 #import <UIKit/UIKit.h>
 #import <mach-o/dyld.h>
-#import "../LiveContainer/utils.h"
-#import "../LiveContainer/Tweaks/Tweaks.h"
+#import "../VYNEX/utils.h"
+#import "../VYNEX/Tweaks/Tweaks.h"
 #import "../SideStoreSupport/XPCServer.h"
-#import "../LiveContainer/LivePlugInSupport/PrivateXPC.h"
-#import "../LiveContainer/LivePlugInSupport/LivePlugInServer.h"
-#import "../LiveContainer/LCSharedUtils.h"
+#import "../VYNEX/LivePlugInSupport/PrivateXPC.h"
+#import "../VYNEX/LivePlugInSupport/LivePlugInServer.h"
+#import "../VYNEX/LCSharedUtils.h"
 
 @interface LiveProcessHandler : NSObject<NSExtensionRequestHandling>
 @end

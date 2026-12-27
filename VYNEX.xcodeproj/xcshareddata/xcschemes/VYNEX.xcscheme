@@ -17,7 +17,7 @@
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "17DCE99C2C7067EC00731D42"
                BuildableName = "VYNEX.app"
-               BlueprintName = "LiveContainer"
+               BlueprintName = "VYNEX"
                ReferencedContainer = "container:VYNEX.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -39,7 +39,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "17DCE99C2C7067EC00731D42"
             BuildableName = "VYNEX.app"
-            BlueprintName = "LiveContainer"
+            BlueprintName = "VYNEX"
             ReferencedContainer = "container:VYNEX.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -56,7 +56,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "17DCE99C2C7067EC00731D42"
             BuildableName = "VYNEX.app"
-            BlueprintName = "LiveContainer"
+            BlueprintName = "VYNEX"
             ReferencedContainer = "container:VYNEX.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

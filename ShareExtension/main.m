@@ -5,8 +5,8 @@
 //  Created by s s on 2026/2/17.
 //
 #import "LCShareExtensionLauncher.h"
-#import "../LiveContainer/utils.h"
-#import "../LiveContainer/UIKitPrivate.h"
+#import "../VYNEX/utils.h"
+#import "../VYNEX/UIKitPrivate.h"
 
 static Class LSApplicationWorkspaceClass;
 static Class _LSOpenConfigurationClass;

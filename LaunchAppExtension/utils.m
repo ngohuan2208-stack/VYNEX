@@ -6,8 +6,8 @@
 //
 @import Foundation;
 @import ObjectiveC;
-#import "../LiveContainer/UIKitPrivate.h"
-#import "../LiveContainer/utils.h"
+#import "../VYNEX/UIKitPrivate.h"
+#import "../VYNEX/utils.h"
 
 bool lsApplicationWorkspaceCanOpenURL(NSURL* url) {
     LSApplicationWorkspace* workspace = [PrivClass(LSApplicationWorkspace) defaultWorkspace];

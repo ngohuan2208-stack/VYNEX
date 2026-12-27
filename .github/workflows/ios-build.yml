@@ -67,7 +67,7 @@ jobs:
           fi
           echo "scheme_found=true" >> "$GITHUB_OUTPUT"
 
-      - name: 6. Build iOS Simulator
+      - name: 6. Build iOS Simulator (arm64)
         id: build_simulator
         run: |
           set -o pipefail
@@ -77,6 +77,8 @@ jobs:
             -configuration "${{ matrix.configuration }}" \
             -destination "${DESTINATION_SIMULATOR}" \
             -derivedDataPath "DerivedData_Simulator_${{ matrix.configuration }}" \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=YES \
             CODE_SIGNING_ALLOWED=NO \
             | tee "BuildLog_Simulator_${{ matrix.configuration }}.log"
 
