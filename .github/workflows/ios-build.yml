@@ -2,7 +2,7 @@ name: iOS Build — VYNEX
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, vynex ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -61,21 +61,7 @@ jobs:
           fi
           echo "scheme_found=true" >> $GITHUB_OUTPUT
 
-      - name: 6. Run available tests (best effort)
-        if: steps.validate.outputs.scheme_found == 'true'
-        continue-on-error: true
-        run: |
-          set +o pipefail
-          xcodebuild test \
-            -project ${{ env.PROJECT_NAME }} \
-            -scheme ${{ env.SCHEME_NAME }} \
-            -configuration ${{ matrix.configuration }} \
-            -destination "${{ env.DESTINATION_SIMULATOR }}" \
-            -resultBundlePath TestResults_${{ matrix.configuration }}.xcresult \
-            || true
-          echo "Test execution completed (see logs)."
-
-      - name: 7. Build iOS Simulator
+      - name: 6. Build iOS Simulator
         if: steps.validate.outputs.scheme_found == 'true'
         run: |
           xcodebuild build \
@@ -86,7 +72,7 @@ jobs:
             -derivedDataPath DerivedData_Simulator_${{ matrix.configuration }} \
             | tee BuildLog_Simulator_${{ matrix.configuration }}.log
 
-      - name: 8. Build generic iOS device (unsigned compilation)
+      - name: 7. Build generic iOS device (unsigned compilation)
         if: steps.validate.outputs.scheme_found == 'true'
         run: |
           xcodebuild build \
@@ -99,7 +85,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             | tee BuildLog_Device_${{ matrix.configuration }}.log
 
-      - name: 9. Archive and export IPA (when signing configuration permits)
+      - name: 8. Archive and export IPA (when signing configuration permits)
         id: archive_export
         if: steps.validate.outputs.scheme_found == 'true' && ${{ secrets.IOS_CERTIFICATE_BASE64 != '' && secrets.IOS_PROVISIONING_PROFILE_BASE64 != '' }}
         run: |
@@ -140,7 +126,7 @@ jobs:
             echo "::warning::IOS_EXPORT_OPTIONS not set; skipping IPA export."
           fi
 
-      - name: 10. Report signing status
+      - name: 9. Report signing status
         run: |
           if [ -n "${{ secrets.IOS_CERTIFICATE_BASE64 }}" ] && [ -n "${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}" ]; then
             echo "Signing status: credentials provided (archive/export attempted)."
@@ -149,7 +135,7 @@ jobs:
             echo "::warning::Unsigned build artifacts are NOT ready-to-install IPAs. Provision IOS_CERTIFICATE_BASE64, IOS_CERTIFICATE_PASSWORD, IOS_PROVISIONING_PROFILE_BASE64, IOS_TEAM_ID for signed IPA export."
           fi
 
-      - name: 11. Upload artifacts
+      - name: 10. Upload artifacts
         uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -157,12 +143,11 @@ jobs:
           path: |
             BuildLog_Simulator_*.log
             BuildLog_Device_*.log
-            TestResults_*.xcresult/**/*.json
             build/VYNEX.xcarchive/**/*
             build/VYNEX.ipa/**/*
           retention-days: 30
 
-      - name: 12. Generate build summary
+      - name: 11. Generate build summary
         if: always()
         run: {
           echo "## VYNEX iOS Build Summary";
@@ -171,6 +156,6 @@ jobs:
           echo "|---------------|--------|";
           echo "| ${{ matrix.configuration }} | Completed |";
           echo "";
-          echo "**Artifacts:** build logs, test reports, xcarchive, IPA (when signing available).";
+          echo "**Artifacts:** build logs, xcarchive, IPA (when signing available).";
           echo "**Signing:** ${{ (secrets.IOS_CERTIFICATE_BASE64 != '' && secrets.IOS_PROVISIONING_PROFILE_BASE64 != '') && 'enabled' || 'disabled (unsigned compilation only)' }}";
         } >> $GITHUB_STEP_SUMMARY

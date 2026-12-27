@@ -16,8 +16,8 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "17413FB42D9C0BAE00F3F928"
-               BuildableName = "LiveContainerSwiftUI.framework"
-               BlueprintName = "LiveContainerSwiftUI"
+               BuildableName = "VyNEXSwiftUI.framework"
+               BlueprintName = "VyNEXSwiftUI"
                ReferencedContainer = "container:VYNEX.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -51,8 +51,8 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "17413FB42D9C0BAE00F3F928"
-            BuildableName = "LiveContainerSwiftUI.framework"
-            BlueprintName = "LiveContainerSwiftUI"
+            BuildableName = "VyNEXSwiftUI.framework"
+            BlueprintName = "VyNEXSwiftUI"
             ReferencedContainer = "container:VYNEX.xcodeproj">
          </BuildableReference>
       </MacroExpansion>

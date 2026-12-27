@@ -1,16 +1,10 @@
 //
 //  Global.xcconfig
-//  VYNEX
+//  VyNEX
 //
-
-DEVELOPMENT_TEAM[config=Debug] = AAAAA11111
-DEVELOPMENT_TEAM[config=Release] = AAAAA11111
-
-DEVELOPMENT_TEAM_SUFFIX[config=Debug] = .$(DEVELOPMENT_TEAM)
-DEVELOPMENT_TEAM_SUFFIX[config=Release] =
 
 VYNEX_BUNDLE_IDENTIFIER = com.vynex.app
 APP_GROUP_VYNEX = group.com.vynex.app
 
-APP_GROUP_SIDESTORE = group.com.SideStore.SideStore$(DEVELOPMENT_TEAM_SUFFIX)
-APP_GROUP_ALTSTORE = group.com.rileytestut.AltStore$(DEVELOPMENT_TEAM_SUFFIX)
+APP_GROUP_SIDESTORE = group.com.SideStore.SideStore
+APP_GROUP_ALTSTORE = group.com.rileytestut.AltStore

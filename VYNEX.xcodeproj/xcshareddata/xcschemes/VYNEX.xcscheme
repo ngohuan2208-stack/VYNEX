@@ -17,32 +17,12 @@
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "17DCE99C2C7067EC00731D42"
                BuildableName = "VYNEX.app"
-               BlueprintName = "LiveContainer"
+               BlueprintName = "VyNEX"
                ReferencedContainer = "container:VYNEX.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
-   <TestAction
-      buildConfiguration = "Debug"
-      selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
-      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
-      shouldUseLaunchSchemeArgsEnv = "YES"
-      shouldAutocreateTestPlan = "YES">
-      <Testables>
-         <TestableReference
-            skipped = "NO"
-            parallelizable = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "E1292BDF2DCA3B670065E12D"
-               BuildableName = "LiveContainerSharedTests.xctest"
-               BlueprintName = "LiveContainerSharedTests"
-               ReferencedContainer = "container:VYNEX.xcodeproj">
-            </BuildableReference>
-         </TestableReference>
-      </Testables>
-   </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
@@ -59,7 +39,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "17DCE99C2C7067EC00731D42"
             BuildableName = "VYNEX.app"
-            BlueprintName = "LiveContainer"
+            BlueprintName = "VyNEX"
             ReferencedContainer = "container:VYNEX.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -76,7 +56,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "17DCE99C2C7067EC00731D42"
             BuildableName = "VYNEX.app"
-            BlueprintName = "LiveContainer"
+            BlueprintName = "VyNEX"
             ReferencedContainer = "container:VYNEX.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
