@@ -9,7 +9,7 @@ import SwiftUI
 
 struct LCHelpView : View {
     @Binding var isPresent : Bool
-    @State var helpURL = URL(string: "https://vynex.github.io/docs/faq")!
+    @State var helpURL = URL(string: "https://github.com/ngohuan2208-stack/VYNEX/blob/main/docs/KNOWN_LIMITATIONS.md")!
     
     var body: some View {
         SafariView(url: $helpURL)

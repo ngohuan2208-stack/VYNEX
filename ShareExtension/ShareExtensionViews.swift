@@ -21,14 +21,20 @@ struct ShareExtensionRootView: View {
                     let showHiddenUnlockButton = viewModel.shouldShowHiddenUnlockButton()
 
                     if regular.isEmpty && !showHiddenUnlockButton && !(viewModel.hiddenUnlocked && !hiddenApps.isEmpty) {
-                        VStack(spacing: 8) {
-                            Image(systemName: "app")
-                                .font(.system(size: 28))
+                        VStack(spacing: 10) {
+                            Image(systemName: "square.stack.3d.up.fill")
+                                .font(.system(size: 30))
+                                .foregroundStyle(Color(red: 0x53 / 255.0, green: 0x6D / 255.0, blue: 0xFE / 255.0))
                             Text("lc.appList.manageInPrimaryTip".loc)
+                                .font(.subheadline)
+                                .multilineTextAlignment(.center)
                         }
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 32)
+                        .padding(.vertical, 28)
+                        .padding(.horizontal, 16)
+                        .background(Color(.secondarySystemBackground).opacity(0.6))
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     } else {
                         appGridSection(title: "lc.tabView.apps".loc, apps: regular, includesHiddenUnlockButton: showHiddenUnlockButton)
                     }

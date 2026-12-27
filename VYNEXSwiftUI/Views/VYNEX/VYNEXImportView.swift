@@ -56,7 +56,7 @@ struct VYNEXImportView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Color.vyBackground.ignoresSafeArea())
-            .navigationTitle("Import")
+            .navigationTitle(VYNEXL10n.t("Import", vi: "Nhập IPA"))
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showingDocumentPicker) {
                 VYIPADocumentPicker { url in
@@ -88,10 +88,10 @@ struct VYNEXImportView: View {
                     .foregroundColor(.vyPrimary)
 
                 VStack(spacing: 4) {
-                    Text("Import IPA Package")
+                    Text(VYNEXL10n.t("Import IPA Package", vi: "Nhập gói ứng dụng IPA"))
                         .font(VYNEXFont.title3)
                         .foregroundColor(.vyTextPrimary)
-                    Text("Select a decrypted .ipa or .tipa archive from Files to validate its structure, inspect executable metadata, and install into an isolated VYNEX container.")
+                    Text(VYNEXL10n.t("Select a decrypted .ipa or .tipa archive from Files to validate its structure, inspect executable metadata, and install into an isolated VYNEX container.", vi: "Chọn tệp .ipa hoặc .tipa đã giải mã từ Tệp để kiểm tra cấu trúc, đọc metadata và cài vào container cô lập của VYNEX."))
                         .font(VYNEXFont.footnote)
                         .foregroundColor(.vySecondaryText)
                         .multilineTextAlignment(.center)
@@ -148,7 +148,7 @@ struct VYNEXImportView: View {
                     .foregroundColor(.vyDanger)
                     .font(.system(size: 20))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Validation / Import Failed")
+                    Text(VYNEXL10n.t("Validation / Import Failed", vi: "Kiểm định / Nhập IPA thất bại"))
                         .font(VYNEXFont.headline)
                         .foregroundColor(.vyDanger)
                     Text(message)
@@ -163,7 +163,7 @@ struct VYNEXImportView: View {
 
     private func stagedPreviewCard(staged: VYNEXStagedIPA) -> some View {
         VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
-            VYSectionHeader(title: "Extracted Package Metadata")
+            VYSectionHeader(title: VYNEXL10n.t("Extracted Package Metadata", vi: "Thông tin gói IPA"))
             VYCard {
                 VStack(alignment: .leading, spacing: VYNEXSpacing.md) {
                     HStack(spacing: VYNEXSpacing.md) {
@@ -212,7 +212,7 @@ struct VYNEXImportView: View {
 
                     if !duplicateMatches.isEmpty {
                         VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
-                            Text("Duplicate Bundle ID Detected")
+                            Text(VYNEXL10n.t("Duplicate Bundle ID Detected", vi: "Phát hiện trùng Bundle ID"))
                                 .font(VYNEXFont.subheadline.weight(.semibold))
                                 .foregroundColor(.vyWarning)
                             Text("'\(staged.bundleIdentifier)' is already imported (\(duplicateMatches.count) existing copy). Choose how to proceed:")
@@ -256,7 +256,7 @@ struct VYNEXImportView: View {
                         .font(.system(size: 24))
                         .foregroundColor(result.signingWarning == nil ? .vySuccess : .vyWarning)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Import Complete")
+                        Text(VYNEXL10n.t("Import Complete", vi: "Nhập IPA hoàn tất"))
                             .font(VYNEXFont.headline)
                             .foregroundColor(.vyTextPrimary)
                         Text("\(result.appModel.displayName) (\(result.appModel.bundleIdentifier))")
@@ -282,7 +282,7 @@ struct VYNEXImportView: View {
 
     private var workflowChecklistCard: some View {
         VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
-            VYSectionHeader(title: "Validation Pipeline")
+            VYSectionHeader(title: VYNEXL10n.t("Validation Pipeline", vi: "Quy trình kiểm định"))
             VYCard {
                 VStack(alignment: .leading, spacing: 6) {
                     pipelineStep(1, "Verify file type and ZIP/IPA archive header")

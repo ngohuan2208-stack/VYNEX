@@ -343,25 +343,26 @@ extension LCUtils {
                     }
                 }
                 guard let freeScheme else {
-                    onServerMessage?("No free LiveContainer is available. Please either: \n(1)close one, \n(2)install a new one, \n(3)choose another method to enable JIT.")
+                    onServerMessage?("No free VYNEX instance is available. Please either: \n(1)close one, \n(2)install a new one, \n(3)choose another method to enable JIT.")
                     return false
                 }
                 
-                let launchURL = URL(string: "\(freeScheme)://open-url?url=\(encodedStr)")!
+                guard let launchURL = URL(string: "\(freeScheme)://open-url?url=\(encodedStr)") else { return false }
                 LCUtils.appGroupUserDefault.set(freeScheme, forKey: "LCLaunchExtensionScheme")
                 LCUtils.appGroupUserDefault.set(appToLaunch.appInfo.relativeBundlePath, forKey: "LCLaunchExtensionBundleID")
                 LCUtils.appGroupUserDefault.set(Date.now, forKey: "LCLaunchExtensionLaunchDate")
-                onServerMessage?("JIT acquisition will continue in another LiveContainer.")
+                onServerMessage?("JIT acquisition will continue in another VYNEX instance.")
                 
                 await UIApplication.shared.open(launchURL)
             } else {
                 onServerMessage?("JIT acquisition will continue in StosDebug.")
                 
-                await UIApplication.shared.open(URL(string: launchURLStr)!)
+                if let url = URL(string: launchURLStr) { await UIApplication.shared.open(url) }
             }
             
         } else if jitEnabler == .StikJIT || jitEnabler == .StikJITLC {
-            var launchURLStr = "stikjit://enable-jit?bundle-id=\(Bundle.main.bundleIdentifier!)"
+            let bundleId = Bundle.main.bundleIdentifier ?? "com.vynex.app"
+            var launchURLStr = "stikjit://enable-jit?bundle-id=\(bundleId)"
 
             if let script = script, !script.isEmpty {
                 launchURLStr += "&script-data=\(script)"
@@ -385,12 +386,12 @@ extension LCUtils {
                     }
                 }
                 guard let appToLaunch else {
-                    onServerMessage?("StikDebug is not installed in LiveContainer.")
+                    onServerMessage?("StikDebug is not installed in VYNEX.")
                     return false
                 }
                 
                 if !appToLaunch.uiIsShared {
-                    onServerMessage?("StikDebug is installed in LiveContainer, but is not a shared app. Convert it to a shared app to continue.")
+                    onServerMessage?("StikDebug is installed in VYNEX, but is not a shared app. Convert it to a shared app to continue.")
                     return false
                 }
                 // check if stikdebug is already running
@@ -404,25 +405,29 @@ extension LCUtils {
                     }
                 }
                 guard let freeScheme else {
-                    onServerMessage?("No free LiveContainer is available. Please either: \n(1)close one, \n(2)install a new one, \n(3)choose another method to enable JIT.")
+                    onServerMessage?("No free VYNEX instance is available. Please either: \n(1)close one, \n(2)install a new one, \n(3)choose another method to enable JIT.")
                     return false
                 }
                 
-                launchURL = URL(string: "\(freeScheme)://open-url?url=\(encodedStr)")!
+                guard let builtURL = URL(string: "\(freeScheme)://open-url?url=\(encodedStr)") else { return false }
+                launchURL = builtURL
                 LCUtils.appGroupUserDefault.set(freeScheme, forKey: "LCLaunchExtensionScheme")
                 LCUtils.appGroupUserDefault.set(appToLaunch.appInfo.relativeBundlePath, forKey: "LCLaunchExtensionBundleID")
                 LCUtils.appGroupUserDefault.set(Date.now, forKey: "LCLaunchExtensionLaunchDate")
-                onServerMessage?("JIT acquisition will continue in another LiveContainer.")
+                onServerMessage?("JIT acquisition will continue in another VYNEX instance.")
                 
             } else {
-                launchURL = URL(string: launchURLStr)!
+                guard let builtURL = URL(string: launchURLStr) else { return false }
+                launchURL = builtURL
                 onServerMessage?("JIT acquisition will continue in StikDebug.")
             }
             await UIApplication.shared.open(launchURL)
         } else if jitEnabler == .SideStore {
             onServerMessage?("JIT acquisition will continue in SideStore.")
-            let launchURL = URL(string: "sidestore://enable-jit?bundle-id=\(Bundle.main.bundleIdentifier!)")!
-            await UIApplication.shared.open(launchURL)
+            let bundleId = Bundle.main.bundleIdentifier ?? "com.vynex.app"
+            if let launchURL = URL(string: "sidestore://enable-jit?bundle-id=\(bundleId)") {
+                await UIApplication.shared.open(launchURL)
+            }
         }
         return false
     }

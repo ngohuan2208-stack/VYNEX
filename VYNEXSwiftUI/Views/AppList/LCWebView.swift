@@ -451,9 +451,9 @@ class WebViewDelegate : NSObject,WKNavigationDelegate {
         
         // download and read apple-app-site-association
         let appleAppSiteAssociationURLs = [
-            URL(string: "https://\(host)/apple-app-site-association")!,
-            URL(string: "https://\(host)/.well-known/apple-app-site-association")!
-            ]
+            URL(string: "https://\(host)/apple-app-site-association"),
+            URL(string: "https://\(host)/.well-known/apple-app-site-association")
+        ].compactMap { $0 }
 
         await withTaskGroup(of: Void.self) { group in
             for siteAssociationURL in appleAppSiteAssociationURLs {

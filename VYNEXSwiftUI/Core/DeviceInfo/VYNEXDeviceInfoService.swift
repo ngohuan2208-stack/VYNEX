@@ -89,6 +89,15 @@ struct VYNEXStorageSnapshot {
         guard let usageFraction else { return "Unavailable" }
         return String(format: "%.1f%%", usageFraction * 100.0)
     }
+
+    var vynexOtherBytes: Int64 {
+        max(0, vynexSandboxBytes - importedAppsBytes)
+    }
+
+    var systemAndOtherUsedBytes: Int64 {
+        guard let usedBytes else { return 0 }
+        return max(0, usedBytes - max(vynexSandboxBytes, importedAppsBytes))
+    }
 }
 
 struct VYNEXMemorySnapshot {
@@ -260,9 +269,12 @@ final class VYNEXDeviceInfoService: ObservableObject {
         let osVersion = UIDevice.current.systemVersion.isEmpty ? "Unavailable" : UIDevice.current.systemVersion
         let osBuild = sysctlString("kern.osversion") ?? "Unavailable"
 
-        let bounds = UIScreen.main.bounds.size
-        let nativeBounds = UIScreen.main.nativeBounds.size
-        let scale = UIScreen.main.scale
+        let activeScreen = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first?.screen ?? UIScreen.main
+        let bounds = activeScreen.bounds.size
+        let nativeBounds = activeScreen.nativeBounds.size
+        let scale = activeScreen.scale
 
         let arch: String
         #if arch(arm64)

@@ -51,7 +51,7 @@ struct VYNEXAppDetailView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Color.vyBackground.ignoresSafeArea())
-            .navigationTitle("App Details")
+            .navigationTitle(VYNEXL10n.t("App Details", vi: "Chi tiết ứng dụng"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -73,7 +73,7 @@ struct VYNEXAppDetailView: View {
                 NavigationView {
                     LCAppSettingsView(model: app)
                         .environmentObject(sharedModel)
-                        .navigationTitle("Container & Data")
+                        .navigationTitle(VYNEXL10n.t("Container & Data", vi: "Container & Dữ liệu"))
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
                             ToolbarItem(placement: .navigationBarTrailing) {
@@ -111,7 +111,7 @@ struct VYNEXAppDetailView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Removing the bundle deletes the imported application from VYNEX. You can choose whether to preserve or delete its data containers.")
+                Text(VYNEXL10n.t("Removing the bundle deletes the imported application from VYNEX. You can choose whether to preserve or delete its data containers.", vi: "Gỡ gói sẽ xóa ứng dụng đã nhập khỏi VYNEX. Bạn có thể chọn giữ lại hoặc xóa luôn dữ liệu container của ứng dụng."))
             }
             .alert(feedbackTitle, isPresented: $showFeedbackAlert) {
                 Button("OK", role: .cancel) {}
@@ -159,7 +159,7 @@ struct VYNEXAppDetailView: View {
 
     private var actionsCard: some View {
         VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
-            VYSectionHeader(title: "Actions")
+            VYSectionHeader(title: VYNEXL10n.t("Actions", vi: "Hành động"))
             VYCard {
                 VStack(spacing: VYNEXSpacing.sm) {
                     VYPrimaryButton(
@@ -212,7 +212,7 @@ struct VYNEXAppDetailView: View {
 
     private var metadataCard: some View {
         VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
-            VYSectionHeader(title: "Application Metadata")
+            VYSectionHeader(title: VYNEXL10n.t("Application Metadata", vi: "Thông tin ứng dụng"))
             VYCard {
                 VStack(spacing: 2) {
                     VYInfoRow(title: "Name", value: app.displayName)
@@ -253,7 +253,7 @@ struct VYNEXAppDetailView: View {
 
     private var compatibilityCard: some View {
         VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
-            VYSectionHeader(title: "Compatibility Assessment")
+            VYSectionHeader(title: VYNEXL10n.t("Compatibility Assessment", vi: "Đánh giá tương thích"))
             VYCard {
                 if let report = compatibilityReport {
                     VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
@@ -275,7 +275,7 @@ struct VYNEXAppDetailView: View {
                 } else {
                     HStack(spacing: VYNEXSpacing.sm) {
                         ProgressView()
-                        Text("Inspecting Mach-O headers and bundle capabilities…")
+                        Text(VYNEXL10n.t("Inspecting Mach-O headers and bundle capabilities…", vi: "Đang kiểm tra Mach-O và quyền của gói ứng dụng…"))
                             .font(VYNEXFont.footnote)
                             .foregroundColor(.vySecondaryText)
                     }
@@ -287,10 +287,10 @@ struct VYNEXAppDetailView: View {
     private var limitationsCard: some View {
         VYCard {
             VStack(alignment: .leading, spacing: 6) {
-                Text("iOS Runtime Boundaries")
+                Text(VYNEXL10n.t("iOS Runtime Boundaries", vi: "Giới hạn Runtime trên iOS"))
                     .font(VYNEXFont.subheadline.weight(.semibold))
                     .foregroundColor(.vyTextPrimary)
-                Text("Not every IPA can run inside a containerized iOS runtime. Apple code signing, provisioning profiles, restricted entitlements, App Groups, Keychain isolation, push notifications, widgets/extensions, background execution, and JIT policies remain enforced by iOS.")
+                Text(VYNEXL10n.t("Not every IPA can run inside a containerized iOS runtime. Apple code signing, provisioning profiles, restricted entitlements, App Groups, Keychain isolation, push notifications, widgets/extensions, background execution, and JIT policies remain enforced by iOS.", vi: "Không phải mọi tệp IPA đều chạy được trong runtime cô lập trên iOS. Chữ ký số Apple, provisioning profile, entitlements hạn chế, App Groups, Keychain, thông báo đẩy, widget/extension và chính sách JIT vẫn do iOS kiểm soát."))
                     .font(VYNEXFont.caption)
                     .foregroundColor(.vySecondaryText)
             }
@@ -391,7 +391,7 @@ private struct VYNEXAppInspectorSheet: View {
                         }
                     }
 
-                    VYSectionHeader(title: "Executable Entitlements")
+                    VYSectionHeader(title: VYNEXL10n.t("Executable Entitlements", vi: "Entitlements của tệp thực thi"))
                     VYCard {
                         if let xml = summary?.entitlementsPreview, !xml.isEmpty {
                             Text(xml)
@@ -399,7 +399,7 @@ private struct VYNEXAppInspectorSheet: View {
                                 .foregroundColor(.vyTextPrimary)
                                 .textSelection(.enabled)
                         } else {
-                            Text("No embedded entitlements XML detected on the executable.")
+                            Text(VYNEXL10n.t("No embedded entitlements XML detected on the executable.", vi: "Không phát hiện XML entitlements nhúng trong tệp thực thi."))
                                 .font(VYNEXFont.footnote)
                                 .foregroundColor(.vySecondaryText)
                         }
@@ -408,7 +408,7 @@ private struct VYNEXAppInspectorSheet: View {
                 .padding(VYNEXSpacing.md)
             }
             .background(Color.vyBackground.ignoresSafeArea())
-            .navigationTitle("Bundle Inspector")
+            .navigationTitle(VYNEXL10n.t("Bundle Inspector", vi: "Kiểm tra Bundle"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {

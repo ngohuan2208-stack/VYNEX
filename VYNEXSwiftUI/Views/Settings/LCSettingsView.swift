@@ -286,20 +286,22 @@ struct LCSettingsView: View {
                 Section {
                     HStack {
                         Image("GitHub")
-                        Button("LiveContainer/LiveContainer (Upstream)") {
+                        Button("ngohuan2208-stack/VYNEX") {
                             openGitHub()
                         }
                     }
                     HStack {
-                        Image("Twitter")
-                        Button("khanhduytran0") {
-                            openTwitter()
+                        Image("GitHub")
+                        Button("Huân Ngô (WStudio) • @wioos28") {
+                            openGitHub2()
                         }
                     }
                     HStack {
-                        Image("GitHub")
-                        Button("Huge_Black") {
-                            openGitHub2()
+                        Image(systemName: "play.rectangle.fill")
+                            .foregroundStyle(.pink)
+                            .frame(width: 22)
+                        Button("TikTok • @wioos28") {
+                            openSocial()
                         }
                     }
                 } header: {
@@ -460,15 +462,21 @@ struct LCSettingsView: View {
     }
     
     func openGitHub() {
-        UIApplication.shared.open(URL(string: "https://github.com/LiveContainer/LiveContainer")!)
+        if let url = URL(string: "https://github.com/ngohuan2208-stack/VYNEX") {
+            UIApplication.shared.open(url)
+        }
     }
     
     func openGitHub2() {
-        UIApplication.shared.open(URL(string: "https://github.com/hugeBlack")!)
+        if let url = URL(string: "https://github.com/wioos28") {
+            UIApplication.shared.open(url)
+        }
     }
     
-    func openTwitter() {
-        UIApplication.shared.open(URL(string: "https://twitter.com/khanhduytran0")!)
+    func openSocial() {
+        if let url = URL(string: "https://www.tiktok.com/@wioos28") {
+            UIApplication.shared.open(url)
+        }
     }
 
     func clearNotifications() {

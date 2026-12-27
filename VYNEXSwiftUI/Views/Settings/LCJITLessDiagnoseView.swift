@@ -412,7 +412,7 @@ struct LCJITLessDiagnoseView : View {
     }
     
     func getHelp() {
-        UIApplication.shared.open(URL(string: "https://vynex.github.io/docs/faq/jit-less-mode-setup")!)
+        if let url = URL(string: "https://github.com/ngohuan2208-stack/VYNEX/blob/main/docs/RUNTIME.md") { UIApplication.shared.open(url) }
     }
     
     func validateCertificate() {

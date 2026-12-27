@@ -17,6 +17,39 @@ import UIKit
 
 // MARK: - Appearance Mode
 
+// MARK: - In-App Language (Vietnamese & English)
+
+enum VYNEXLanguage: String, CaseIterable, Identifiable {
+    case system = "system"
+    case vi = "vi"
+    case en = "en"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .system: return VYNEXL10n.t("System Default", vi: "Theo hệ thống")
+        case .vi: return "Tiếng Việt"
+        case .en: return "English"
+        }
+    }
+}
+
+enum VYNEXL10n {
+    static var isVietnamese: Bool {
+        let saved = UserDefaults.standard.string(forKey: "VYNEXLanguage") ?? VYNEXLanguage.system.rawValue
+        switch saved {
+        case VYNEXLanguage.vi.rawValue: return true
+        case VYNEXLanguage.en.rawValue: return false
+        default: return Locale.preferredLanguages.first?.lowercased().hasPrefix("vi") == true
+        }
+    }
+
+    static func t(_ en: String, vi: String) -> String {
+        isVietnamese ? vi : en
+    }
+}
+
 enum VYNEXAppearanceMode: String, CaseIterable, Identifiable {
     case dark = "dark"
     case system = "system"
@@ -26,9 +59,9 @@ enum VYNEXAppearanceMode: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .dark: return "Dark (VYNEX Default)"
-        case .system: return "Match System"
-        case .light: return "Light"
+        case .dark: return VYNEXL10n.t("Dark (VYNEX Default)", vi: "Tối (Mặc định VYNEX)")
+        case .system: return VYNEXL10n.t("Match System", vi: "Theo hệ thống")
+        case .light: return VYNEXL10n.t("Light", vi: "Sáng")
         }
     }
 
@@ -402,6 +435,95 @@ extension VYNEXRuntimeState {
         case .stopped: return .vySecondaryText
         case .failed: return .vyDanger
         case .unsupported: return .vyWarning
+        }
+    }
+}
+
+
+// MARK: - Donut / Pie Chart Component
+
+struct VYDonutSegment: Identifiable {
+    let id = UUID()
+    let label: String
+    let value: Double
+    let formattedValue: String
+    let color: Color
+}
+
+struct VYDonutChart: View {
+    let segments: [VYDonutSegment]
+    let centerTitle: String
+    let centerSubtitle: String
+    var diameter: CGFloat = 136
+    var lineWidth: CGFloat = 18
+
+    private var total: Double {
+        let sum = segments.reduce(0.0) { $0 + max(0, $1.value) }
+        return sum > 0 ? sum : 1
+    }
+
+    private func sliceRange(at index: Int) -> (start: CGFloat, end: CGFloat) {
+        var start: Double = 0
+        for i in 0..<index {
+            start += max(0, segments[i].value) / total
+        }
+        let span = max(0, segments[index].value) / total
+        return (CGFloat(start), CGFloat(min(1.0, start + span)))
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: VYNEXSpacing.md) {
+            ZStack {
+                Circle()
+                    .stroke(Color.vyElevatedSurface, lineWidth: lineWidth)
+
+                ForEach(Array(segments.enumerated()), id: \.element.id) { index, seg in
+                    let range = sliceRange(at: index)
+                    if range.end > range.start {
+                        Circle()
+                            .trim(from: range.start, to: max(range.start, range.end - 0.004))
+                            .stroke(seg.color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
+                            .rotationEffect(.degrees(-90))
+                    }
+                }
+
+                VStack(spacing: 2) {
+                    Text(centerTitle)
+                        .font(VYNEXFont.title3.weight(.bold))
+                        .foregroundColor(.vyTextPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(centerSubtitle)
+                        .font(VYNEXFont.caption2)
+                        .foregroundColor(.vySecondaryText)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 12)
+            }
+            .frame(width: diameter, height: diameter)
+            .padding(lineWidth / 2)
+
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(segments) { seg in
+                    HStack(spacing: 8) {
+                        Circle()
+                            .fill(seg.color)
+                            .frame(width: 9, height: 9)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(seg.label)
+                                .font(VYNEXFont.caption)
+                                .foregroundColor(.vySecondaryText)
+                                .lineLimit(1)
+                            Text(seg.formattedValue)
+                                .font(VYNEXFont.footnote.weight(.semibold))
+                                .foregroundColor(.vyTextPrimary)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

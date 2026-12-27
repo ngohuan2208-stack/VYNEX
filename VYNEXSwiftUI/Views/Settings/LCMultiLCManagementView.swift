@@ -21,9 +21,9 @@ private struct LaunchPriorityLC: Identifiable, Hashable {
 }
 
 private let knownLiveContainers = [
-    LaunchPriorityLC(scheme: "vynex", displayName: "LiveContainer"),
-    LaunchPriorityLC(scheme: "vynex2", displayName: "LiveContainer2"),
-    LaunchPriorityLC(scheme: "vynex3", displayName: "LiveContainer3")
+    LaunchPriorityLC(scheme: "vynex", displayName: "VYNEX"),
+    LaunchPriorityLC(scheme: "vynex2", displayName: "VYNEX2"),
+    LaunchPriorityLC(scheme: "vynex3", displayName: "VYNEX3")
 ]
 
 struct InstallAnotherLCButton : View {
@@ -33,7 +33,7 @@ struct InstallAnotherLCButton : View {
     
     init(lcName: String, delegate: InstallAnotherLCButtonDelegate) {
         self._lcName = State(initialValue: lcName)
-        self._detected = State(initialValue: UIApplication.shared.canOpenURL(URL(string: "\(lcName.lowercased())://")!))
+        self._detected = State(initialValue: URL(string: "\(lcName.lowercased())://").map { UIApplication.shared.canOpenURL($0) } ?? false)
         self.delegate = delegate
     }
     
@@ -60,7 +60,7 @@ struct InstallAnotherLCButton : View {
     }
     
     func updateInstallStatus() {
-        detected = UIApplication.shared.canOpenURL(URL(string: "\(lcName.lowercased())://")!)
+        detected = URL(string: "\(lcName.lowercased())://").map { UIApplication.shared.canOpenURL($0) } ?? false
     }
 }
 
@@ -82,8 +82,8 @@ struct LCMultiLCManagementView : View, InstallAnotherLCButtonDelegate {
     var body: some View {
         Form {
             Section {
-                InstallAnotherLCButton(lcName: "LiveContainer2", delegate: self)
-                InstallAnotherLCButton(lcName: "LiveContainer3", delegate: self)
+                InstallAnotherLCButton(lcName: "VYNEX2", delegate: self)
+                InstallAnotherLCButton(lcName: "VYNEX3", delegate: self)
             } header: {
                 Text("lc.settings.multiLCInstall".loc)
             }

@@ -19,11 +19,11 @@ public enum VYNEXTabIdentifier: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
-        case .home: return "Home"
-        case .library: return "Library"
-        case .importTab: return "Import"
-        case .device: return "Device"
-        case .settings: return "Settings"
+        case .home: return VYNEXL10n.t("Home", vi: "Trang chủ")
+        case .library: return VYNEXL10n.t("Library", vi: "Thư viện")
+        case .importTab: return VYNEXL10n.t("Import", vi: "Nhập IPA")
+        case .device: return VYNEXL10n.t("Device", vi: "Thiết bị")
+        case .settings: return VYNEXL10n.t("Settings", vi: "Cài đặt")
         }
     }
 

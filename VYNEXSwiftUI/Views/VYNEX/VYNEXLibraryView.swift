@@ -125,7 +125,7 @@ struct VYNEXLibraryView: View {
                 }
             }
             .background(Color.vyBackground.ignoresSafeArea())
-            .navigationTitle("Library")
+            .navigationTitle(VYNEXL10n.t("Library", vi: "Thư viện"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {

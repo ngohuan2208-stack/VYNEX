@@ -63,7 +63,7 @@ struct VYNEXHomeView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Color.vyBackground.ignoresSafeArea())
-            .navigationTitle("Home")
+            .navigationTitle(VYNEXL10n.t("Home", vi: "Trang chủ"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -123,7 +123,7 @@ struct VYNEXHomeView: View {
                         .font(VYNEXFont.subheadline)
                         .foregroundColor(.vySecondaryText)
                         .lineLimit(1)
-                    Text("iOS Application Virtualization & IPA Runtime")
+                    Text(VYNEXL10n.t("iOS Application Virtualization & IPA Runtime", vi: "Ảo hóa ứng dụng iOS & Runtime chạy IPA"))
                         .font(VYNEXFont.caption)
                         .foregroundColor(.vySecondaryText)
                         .lineLimit(2)
@@ -181,7 +181,7 @@ struct VYNEXHomeView: View {
                         )
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Available")
+                                Text(VYNEXL10n.t("Available", vi: "Còn trống"))
                                     .font(VYNEXFont.caption)
                                     .foregroundColor(.vySecondaryText)
                                 Text(VYNEXStorageCalculator.formatBytes(storage.availableBytes))
@@ -190,7 +190,7 @@ struct VYNEXHomeView: View {
                             }
                             Spacer()
                             VStack(alignment: .center, spacing: 2) {
-                                Text("VYNEX Data")
+                                Text(VYNEXL10n.t("VYNEX Data", vi: "Dữ liệu VYNEX"))
                                     .font(VYNEXFont.caption)
                                     .foregroundColor(.vySecondaryText)
                                 Text(VYNEXStorageCalculator.formatBytes(storage.vynexSandboxBytes))
@@ -199,7 +199,7 @@ struct VYNEXHomeView: View {
                             }
                             Spacer()
                             VStack(alignment: .trailing, spacing: 2) {
-                                Text("Total")
+                                Text(VYNEXL10n.t("Total", vi: "Tổng cộng"))
                                     .font(VYNEXFont.caption)
                                     .foregroundColor(.vySecondaryText)
                                 Text(VYNEXStorageCalculator.formatBytes(storage.totalBytes))
@@ -211,7 +211,7 @@ struct VYNEXHomeView: View {
                 } else {
                     HStack(spacing: VYNEXSpacing.sm) {
                         ProgressView()
-                        Text("Measuring filesystem storage…")
+                        Text(VYNEXL10n.t("Measuring filesystem storage…", vi: "Đang đo dung lượng thực tế…"))
                             .font(VYNEXFont.subheadline)
                             .foregroundColor(.vySecondaryText)
                     }
@@ -224,17 +224,17 @@ struct VYNEXHomeView: View {
 
     private var quickActionsSection: some View {
         VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
-            VYSectionHeader(title: "Quick Actions")
+            VYSectionHeader(title: VYNEXL10n.t("Quick Actions", vi: "Thao tác nhanh"))
             VYCard {
                 VStack(spacing: VYNEXSpacing.sm) {
                     VYPrimaryButton(title: "Import IPA Package", systemImage: "square.and.arrow.down") {
                         sharedModel.selectedVynexTab = .importTab
                     }
                     HStack(spacing: VYNEXSpacing.sm) {
-                        VYOutlineButton(title: "Open Library", systemImage: "square.grid.2x2") {
+                        VYOutlineButton(title: VYNEXL10n.t("Open Library", vi: "Mở thư viện"), systemImage: "square.grid.2x2") {
                             sharedModel.selectedVynexTab = .library
                         }
-                        VYOutlineButton(title: "Device Info", systemImage: "iphone") {
+                        VYOutlineButton(title: VYNEXL10n.t("Device Info", vi: "Thiết bị"), systemImage: "iphone") {
                             sharedModel.selectedVynexTab = .device
                         }
                     }
@@ -257,10 +257,10 @@ struct VYNEXHomeView: View {
                         Image(systemName: "tray")
                             .font(.system(size: 28))
                             .foregroundColor(.vySecondaryText)
-                        Text("No imported applications yet")
+                        Text(VYNEXL10n.t("No imported applications yet", vi: "Chưa có ứng dụng nào được nhập"))
                             .font(VYNEXFont.headline)
                             .foregroundColor(.vyTextPrimary)
-                        Text("Use the Import tab to validate and install a decrypted .ipa package.")
+                        Text(VYNEXL10n.t("Use the Import tab to validate and install a decrypted .ipa package.", vi: "Vào mục Nhập IPA để kiểm định và cài đặt tệp .ipa đã giải mã."))
                             .font(VYNEXFont.footnote)
                             .foregroundColor(.vySecondaryText)
                             .multilineTextAlignment(.center)
@@ -287,10 +287,10 @@ struct VYNEXHomeView: View {
 
     private var recentActivitySection: some View {
         VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
-            VYSectionHeader(title: "Recent Activity")
+            VYSectionHeader(title: VYNEXL10n.t("Recent Activity", vi: "Hoạt động gần đây"))
             VYCard {
                 if runtimeService.recentActivities.isEmpty {
-                    Text("No runtime or import events recorded yet.")
+                    Text(VYNEXL10n.t("No runtime or import events recorded yet.", vi: "Chưa có hoạt động runtime hay nhập IPA nào."))
                         .font(VYNEXFont.footnote)
                         .foregroundColor(.vySecondaryText)
                 } else {

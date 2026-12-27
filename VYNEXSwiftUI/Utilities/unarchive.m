@@ -39,6 +39,8 @@ int extract(NSString* fileToExtract, NSString* extractionPath, NSProgress* progr
     flags |= ARCHIVE_EXTRACT_PERM;
     flags |= ARCHIVE_EXTRACT_ACL;
     flags |= ARCHIVE_EXTRACT_FFLAGS;
+    flags |= ARCHIVE_EXTRACT_SECURE_NODOTDOT;
+    flags |= ARCHIVE_EXTRACT_SECURE_SYMLINKS;
 
     // Calculate decompressed size
     a = archive_read_new();
@@ -89,7 +91,14 @@ int extract(NSString* fileToExtract, NSString* extractionPath, NSProgress* progr
         if (!currentFile) {
             continue;
         }
-        NSString* fullOutputPath = [extractionPath stringByAppendingPathComponent:currentFile];
+        NSString *baseCanonical = [extractionPath stringByStandardizingPath];
+        NSString *basePrefix = [baseCanonical hasSuffix:@"/"] ? baseCanonical : [baseCanonical stringByAppendingString:@"/"];
+        NSString *fullOutputPath = [[extractionPath stringByAppendingPathComponent:currentFile] stringByStandardizingPath];
+        if (![fullOutputPath isEqualToString:baseCanonical] && ![fullOutputPath hasPrefix:basePrefix]) {
+            fprintf(stderr, "[VYNEX] Blocked unsafe archive path: %s\n", rawPath);
+            r = ARCHIVE_FAILED;
+            break;
+        }
         archive_entry_set_pathname(entry, fullOutputPath.fileSystemRepresentation);
         
         r = archive_write_header(ext, entry);

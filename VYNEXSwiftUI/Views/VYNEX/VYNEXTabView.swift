@@ -16,6 +16,7 @@ struct VYNEXTabView: View {
     @StateObject private var downloadHelper = DownloadHelper()
 
     @AppStorage("VYNEXAppearanceMode") private var appearanceModeRaw: String = VYNEXAppearanceMode.dark.rawValue
+    @AppStorage("VYNEXLanguage") private var languageRaw: String = VYNEXLanguage.system.rawValue
 
     @State private var shouldToggleMainWindowOpen = false
     @State private var startupAlertShow = false
@@ -65,11 +66,12 @@ struct VYNEXTabView: View {
                 .tag(VYNEXTabIdentifier.settings)
         }
         .tint(Color.vyPrimary)
+        .id(languageRaw)
         .preferredColorScheme(appearanceMode.preferredColorScheme)
         .environmentObject(runtimeService)
         .environmentObject(deviceService)
         .environmentObject(downloadHelper)
-        .alert("VYNEX Runtime Notice", isPresented: $startupAlertShow) {
+        .alert(VYNEXL10n.t("VYNEX Runtime Notice", vi: "Thông báo VYNEX Runtime"), isPresented: $startupAlertShow) {
             Button("OK", role: .cancel) {}
             Button("Copy") {
                 UIPasteboard.general.string = diagnosticMessage
@@ -88,7 +90,7 @@ struct VYNEXTabView: View {
                         .padding(VYNEXSpacing.md)
                 }
                 .background(Color.vyBackground.ignoresSafeArea())
-                .navigationTitle("Last Launch Error")
+                .navigationTitle(VYNEXL10n.t("Last Launch Error", vi: "Lỗi khởi chạy gần nhất"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .navigationBarLeading) {
