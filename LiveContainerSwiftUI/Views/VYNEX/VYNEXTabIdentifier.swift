@@ -2,18 +2,22 @@
 //  VYNEXTabIdentifier.swift
 //  VYNEX
 //
+//  Five primary navigation tabs for VYNEX:
+//  Home, Library, Import, Device, Settings.
+//
 
 import Foundation
 
-/// 5 tab chinh chua cua VYNEX
-public enum VYNEXTabIdentifier: Hashable, CaseIterable {
+public enum VYNEXTabIdentifier: String, CaseIterable, Identifiable, Hashable {
     case home
     case library
     case importTab
     case device
     case settings
 
-    public var title: String {
+    public var id: String { rawValue }
+
+    var title: String {
         switch self {
         case .home: return "Home"
         case .library: return "Library"
@@ -23,11 +27,11 @@ public enum VYNEXTabIdentifier: Hashable, CaseIterable {
         }
     }
 
-    public var icon: String {
+    var icon: String {
         switch self {
         case .home: return "house.fill"
-        case .library: return "square.stack.3d.up.fill"
-        case .importTab: return "arrow.down.app.fill"
+        case .library: return "square.grid.2x2.fill"
+        case .importTab: return "square.and.arrow.down.fill"
         case .device: return "iphone"
         case .settings: return "gearshape.fill"
         }

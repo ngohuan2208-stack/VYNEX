@@ -43,12 +43,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.kdt.vynex.urlscheme</string>
+			<string>com.vynex.app.urlscheme</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>vynex</string>
-				<string>vynex2</string>
-				<string>vynex3</string>
 			</array>
 		</dict>
 	</array>
@@ -77,8 +75,6 @@
 	<array>
 		<string>sidestore</string>
 		<string>vynex</string>
-				<string>vynex2</string>
-				<string>vynex3</string>
 		<string>vynex2</string>
 		<string>vynex3</string>
 	</array>
@@ -232,7 +228,7 @@
 	</array>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>com.kdt.vynex.bgtask.*</string>
+		<string>com.vynex.app.bgtask.*</string>
 	</array>
 	<key>UIDeviceFamily</key>
 	<array>

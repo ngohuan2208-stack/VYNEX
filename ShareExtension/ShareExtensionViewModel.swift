@@ -21,7 +21,7 @@ final class ShareExtensionViewModel: ObservableObject {
 
     init() {
         sharedDefaults = UserDefaults(suiteName: LCSharedUtils.appGroupID())
-        appGroupRootURL = LCSharedUtils.appGroupPath()?.appendingPathComponent("VyNEX")
+        appGroupRootURL = LCSharedUtils.appGroupPath()?.appendingPathComponent("VYNEX")
         privateDocURL = Self.resolvePrivateDocURL(sharedDefaults: sharedDefaults)
         privateDocAccessing = privateDocURL != nil
         reloadApps()

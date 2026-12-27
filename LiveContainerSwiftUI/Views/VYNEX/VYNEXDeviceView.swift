@@ -2,319 +2,364 @@
 //  VYNEXDeviceView.swift
 //  VYNEX
 //
-//  Device Information Center - thong tin thiet bi thuc tu he thong iOS.
-//  Khong bo trang gia tri, hien thi "Khong co san" neu khong lay duoc.
+//  Device Information Center:
+//  - Lightweight interactive iPhone/iPad vector illustration (honestly labeled illustrative)
+//  - Real device identity (public utsname / sysctl / UIDevice / UIScreen APIs)
+//  - Real asynchronous filesystem storage dashboard
+//  - Real physical RAM vs VYNEX process memory & GCD memory pressure monitor
+//  - Real OS, runtime mode, JIT availability, and diagnostic dashboard
 //
 
 import SwiftUI
-import UIKit
 
 struct VYNEXDeviceView: View {
-    @State private var refreshDate = Date()
-    @State private var showingAlert = false
-    @State private var alertMessage = ""
+    @EnvironmentObject var deviceService: VYNEXDeviceInfoService
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    // Thiet bi visualization
     var body: some View {
         NavigationView {
             ScrollView {
-                VStack(spacing: VYNEXSpacing.lg) {
-                    // 1. Device visualization (mo ta minh hoa)
-                    VYDeviceVisualizationView()
+                VStack(alignment: .leading, spacing: VYNEXSpacing.lg) {
+                    VYDeviceVisualizationCard(
+                        identity: deviceService.deviceIdentity,
+                        storage: deviceService.storageSnapshot
+                    )
 
-                    // 2. Thong tin thiet bi
-                    VYSectionHeader(title: "Thong tin thiet bi")
-                    VYCard {
-                        VYInfoRow(title: "Mo hinh thiet bi", value: deviceModel)
-                        VYInfoRow(title: "Ma khoang hard", value: hardwareIdentifier)
-                        VYInfoRow(title: "iOS phiien", value: iOSVersion)
-                        VYInfoRow(title: "Build so", value: iOSBuild)
-                        VYInfoRow(title: "Kich thuoc man hinh", value: screenDimensions)
-                        VYInfoRow(title: "Man hinh scale", value: screenScale)
-                        VYInfoRow(title: "Kien truc thiet bi", value: deviceArchitecture)
-                        VYInfoRow(title: "VYNEX phiien", value: appVersion)
-                        VYInfoRow(title: "VYNEX build", value: appBuild)
+                    deviceIdentitySection
+                    storageDashboardSection
+                    memoryDashboardSection
+                    systemDashboardSection
+
+                    VYPrimaryButton(
+                        title: deviceService.isRefreshingStorage ? "Refreshing Telemetry…" : "Refresh Device Telemetry",
+                        systemImage: "arrow.clockwise",
+                        isLoading: deviceService.isRefreshingStorage
+                    ) {
+                        deviceService.refreshAll()
                     }
+                }
+                .padding(VYNEXSpacing.md)
+                .frame(maxWidth: 860)
+                .frame(maxWidth: .infinity)
+            }
+            .background(Color.vyBackground.ignoresSafeArea())
+            .navigationTitle("Device")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        deviceService.refreshAll()
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .foregroundColor(.vyPrimary)
+                    }
+                    .accessibilityLabel("Refresh device telemetry")
+                }
+            }
+            .onAppear {
+                deviceService.refreshAll()
+            }
+        }
+        .navigationViewStyle(StackNavigationViewStyle())
+    }
 
-                    // 3. Storage dashboard
-                    VYSectionHeader(title: "Dung luong luu tru")
-                    VYCard {
-                        if let storage = storageInfo {
-                            VYInfoRow(title: "Tong dung luong", value: storage.total)
-                            VYInfoRow(title: "Da su dung", value: storage.used)
-                            VYInfoRow(title: "Con lai", value: storage.available)
-                            VYInfoRow(title: "Ty le su dung", value: "\(storage.percentage)%")
-                            VYInfoRow(title: "VYNEX app storage", value: storage.vynexApp)
-                            VYInfoRow(title: "IPA da nhap", value: storage.importedIPA)
-                            VYInfoRow(title: "Library storage", value: storage.libraryEstimate)
-                        } else {
-                            Text("Khong the lay thong tin dung luong.")
-                                .font(VYNEXFont.body)
-                                .foregroundColor(.vySecondaryText)
+    // MARK: - Device Information
+
+    private var deviceIdentitySection: some View {
+        let info = deviceService.deviceIdentity
+        return VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
+            VYSectionHeader(title: "Device Information")
+            VYCard {
+                VStack(spacing: 2) {
+                    VYInfoRow(title: "Device Model", value: info.modelName)
+                    VYInfoRow(title: "Hardware Identifier", value: info.hardwareIdentifier, isMonospaced: true)
+                    VYInfoRow(title: "iOS Version", value: info.iOSVersion)
+                    VYInfoRow(title: "OS Build Number", value: info.osBuildNumber, isMonospaced: true)
+                    VYInfoRow(title: "Screen Dimensions", value: "\(info.screenPoints) (\(info.screenPixels))")
+                    VYInfoRow(title: "Screen Scale", value: info.screenScale)
+                    VYInfoRow(title: "Device Architecture", value: info.architecture, isMonospaced: true)
+                    VYInfoRow(title: "VYNEX Version", value: info.appVersion)
+                    VYInfoRow(title: "VYNEX Build", value: info.appBuild, isMonospaced: true)
+                }
+            }
+        }
+    }
+
+    // MARK: - Storage Dashboard
+
+    private var storageDashboardSection: some View {
+        VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
+            VYSectionHeader(
+                title: "Storage Dashboard",
+                trailing: deviceService.storageSnapshot?.usagePercentageText ?? "Measuring…"
+            )
+            VYCard {
+                if let storage = deviceService.storageSnapshot {
+                    VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
+                        VYProgressBar(
+                            fraction: storage.usageFraction ?? 0,
+                            tint: (storage.usageFraction ?? 0) > 0.9 ? .vyDanger : .vyPrimary
+                        )
+                        VStack(spacing: 2) {
+                            VYInfoRow(title: "Total Capacity", value: VYNEXStorageCalculator.formatBytes(storage.totalBytes))
+                            VYInfoRow(title: "Used Capacity", value: VYNEXStorageCalculator.formatBytes(storage.usedBytes))
+                            VYInfoRow(title: "Available Capacity", value: VYNEXStorageCalculator.formatBytes(storage.availableBytes))
+                            VYInfoRow(title: "Usage Percentage", value: storage.usagePercentageText)
+                            Divider().background(Color.vyBorder).padding(.vertical, 4)
+                            VYInfoRow(title: "VYNEX App Storage", value: VYNEXStorageCalculator.formatBytes(storage.vynexSandboxBytes))
+                            VYInfoRow(title: "Imported IPA Bundles", value: VYNEXStorageCalculator.formatBytes(storage.importedAppsBytes))
+                            VYInfoRow(title: "Library Storage Estimate", value: VYNEXStorageCalculator.formatBytes(storage.libraryDirectoryBytes))
+                        }
+                    }
+                } else {
+                    HStack(spacing: VYNEXSpacing.sm) {
+                        ProgressView()
+                        Text("Calculating real filesystem storage…")
+                            .font(VYNEXFont.footnote)
+                            .foregroundColor(.vySecondaryText)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Memory Dashboard
+
+    private var memoryDashboardSection: some View {
+        let mem = deviceService.memorySnapshot
+        return VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
+            VYSectionHeader(title: "Memory Dashboard", trailing: mem.memoryPressureLabel)
+            VYCard {
+                VStack(alignment: .leading, spacing: 2) {
+                    VYInfoRow(
+                        title: "Device Physical RAM",
+                        value: VYNEXStorageCalculator.formatMemoryBytes(mem.physicalMemoryBytes)
+                    )
+                    VYInfoRow(
+                        title: "VYNEX Process Footprint",
+                        value: VYNEXStorageCalculator.formatMemoryBytes(mem.processFootprintBytes)
+                    )
+                    VYInfoRow(
+                        title: "VYNEX Resident Memory",
+                        value: VYNEXStorageCalculator.formatMemoryBytes(mem.processResidentBytes)
+                    )
+                    VYInfoRow(title: "Memory Pressure", value: mem.memoryPressureLabel)
+                    VYInfoRow(title: "Thermal State", value: mem.thermalStateLabel)
+                    VYInfoRow(
+                        title: "Resource Warnings",
+                        value: mem.resourceWarnings.isEmpty ? "None" : "\(mem.resourceWarnings.count) active"
+                    )
+
+                    if !mem.resourceWarnings.isEmpty {
+                        Divider().background(Color.vyBorder).padding(.vertical, 4)
+                        ForEach(mem.resourceWarnings, id: \.self) { warning in
+                            HStack(alignment: .top, spacing: 6) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .foregroundColor(.vyWarning)
+                                    .font(.system(size: 13))
+                                Text(warning)
+                                    .font(VYNEXFont.caption)
+                                    .foregroundColor(.vyWarning)
+                            }
                         }
                     }
 
-                    // 4. Memory dashboard
-                    VYSectionHeader(title: "Bo nho")
-                    VYCard {
-                        VYInfoRow(title: "Bo nho thuc vat ly", value: physicalMemory)
-                        VYInfoRow(title: "VYNEX process memory", value: processMemory)
-                        VYInfoRow(title: "Ap suc bo nho", value: memoryPressure)
-                        VYInfoRow(title: "Canh bao nguyen nguon", value: resourceWarnings)
-                    }
-
-                    // 5. System dashboard
-                    VYSectionHeader(title: "He thong")
-                    VYCard {
-                        VYInfoRow(title: "He dieu hanh", value: operatingSystem)
-                        VYInfoRow(title: "He thong phiien", value: systemVersion)
-                        VYInfoRow(title: "Build so", value: systemBuild)
-                        VYInfoRow(title: "Chuong trinh chay", value: runtimeMode)
-                        VYInfoRow(title: "JIT co san", value: jitAvailability)
-                        VYInfoRow(title: "Lan cap nhat cuoi cung", value: refreshDate.formatted(date: .abbreviated, time: .shortened))
-                        VYInfoRow(title: "Trang thai chuan doan", value: diagnosticStatus)
-                    }
-
-                    // Nut lam moi
-                    VYPrimaryButton(title: "Lam moi thong tin") {
-                        refreshDate = Date()
-                    }
-
-                    Spacer(minLength: VYNEXSpacing.lg)
+                    Text("Note: iOS sandbox restrictions separate total device physical RAM from this process's own memory footprint; system-wide active/free RAM breakdown is not exposed via public APIs.")
+                        .font(VYNEXFont.caption2)
+                        .foregroundColor(.vySecondaryText)
+                        .padding(.top, 6)
                 }
-                .padding(VYNEXSpacing.md)
-            }
-            .navigationTitle("Device")
-            .navigationBarTitleDisplayMode(.inline)
-            .background(Color.vyBackground.ignoresSafeArea())
-            .accentColor(.vyPrimary)
-            .alert(alertMessage, isPresented: $showingAlert) {
-                Button("OK", role: .cancel) {}
             }
         }
-        .accentColor(.vyPrimary)
     }
 
-    // MARK: - Thong tin thiet bi thuc (khong bo trang)
+    // MARK: - System Dashboard
 
-    private var deviceModel: String {
-        var systemInfo = utsname()
-        uname(&systemInfo)
-        let modelCode = withUnsafePointer(to: &systemInfo.machine) {
-            $0.withMemoryRebound(to: CChar.self, capacity: 1) { ptr in
-                String(cString: ptr)
+    private var systemDashboardSection: some View {
+        let sys = deviceService.systemSnapshot
+        return VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
+            VYSectionHeader(title: "System Dashboard", trailing: sys.diagnosticStatus)
+            VYCard {
+                VStack(alignment: .leading, spacing: 2) {
+                    VYInfoRow(title: "Operating System", value: sys.operatingSystem)
+                    VYInfoRow(title: "System Version", value: sys.systemVersion)
+                    VYInfoRow(title: "Build Number", value: sys.buildNumber, isMonospaced: true)
+                    VYInfoRow(title: "Runtime Mode", value: sys.runtimeMode)
+                    VYInfoRow(title: "JIT Availability", value: sys.jitAvailability)
+                    VYInfoRow(
+                        title: "Last Refresh",
+                        value: sys.lastRefresh.formatted(date: .abbreviated, time: .standard)
+                    )
+                    VYInfoRow(title: "Diagnostic Status", value: sys.diagnosticStatus)
+                }
             }
         }
-        return modelCode.isEmpty ? "Khong co san" : modelCode
-    }
-
-    private var hardwareIdentifier: String {
-        // identifierForVendor co the lay duoc trong sandbox
-        return UIDevice.current.identifierForVendor?.uuidString ?? "Khong co san"
-    }
-
-    private var iOSVersion: String {
-        return UIDevice.current.systemVersion.isEmpty ? "Khong co san" : UIDevice.current.systemVersion
-    }
-
-    private var iOSBuild: String {
-        return UIDevice.current.buildVersion.isEmpty ? "Khong co san" : UIDevice.current.buildVersion
-    }
-
-    private var screenDimensions: String {
-        let size = UIScreen.main.bounds.size
-        return "\(Int(size.width)) x \(Int(size.height)) pt"
-    }
-
-    private var screenScale: String {
-        return "\(UIScreen.main.scale)x"
-    }
-
-    private var deviceArchitecture: String {
-        #if arch(arm64)
-        return "arm64"
-        #elseif arch(x86_64)
-        return "x86_64 (simulator)"
-        #else
-        return "Khong co san"
-        #endif
-    }
-
-    private var appVersion: String {
-        return Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Khong co san"
-    }
-
-    private var appBuild: String {
-        return Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "Khong co san"
-    }
-
-    // MARK: - Storage thuc
-
-    private var storageInfo: (total: String, used: String, available: String, percentage: Int, vynexApp: String, importedIPA: String, libraryEstimate: String)? {
-        do {
-            let attrs = try FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory())
-            guard let total = attrs[.systemSize] as? NSNumber,
-                  let free = attrs[.systemFreeSize] as? NSNumber else { return nil }
-
-            let totalBytes = total.int64Value
-            let freeBytes = free.int64Value
-            let usedBytes = totalBytes - freeBytes
-            let percentage = totalBytes > 0 ? Int((Double(usedBytes) / Double(totalBytes)) * 100) : 0
-
-            // VYNEX app storage (thu muc tai lieu cua app)
-            let vynexAppSize = folderSize(at: NSHomeDirectory())
-            // Imported IPA storage (Applications folder)
-            let importedIPASize = folderSize(at: LCPath.bundlePath.path)
-            // Library storage estimate
-            let librarySize = folderSize(at: NSHomeDirectory().appendingPathComponent("Library"))
-
-            return (
-                total: ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .memory),
-                used: ByteCountFormatter.string(fromByteCount: usedBytes, countStyle: .memory),
-                available: ByteCountFormatter.string(fromByteCount: freeBytes, countStyle: .memory),
-                percentage: percentage,
-                vynexApp: ByteCountFormatter.string(fromByteCount: vynexAppSize, countStyle: .memory),
-                importedIPA: ByteCountFormatter.string(fromByteCount: importedIPASize, countStyle: .memory),
-                libraryEstimate: ByteCountFormatter.string(fromByteCount: librarySize, countStyle: .memory)
-            )
-        } catch {
-            return nil
-        }
-    }
-
-    private func folderSize(at path: String) -> Int64 {
-        guard let enumerator = FileManager.default.enumerator(atPath: path) else { return 0 }
-        var size: Int64 = 0
-        while let url = enumerator.nextObject() as? String {
-            let fullPath = (path as NSString).appendingPathComponent(url)
-            do {
-                let attr = try FileManager.default.attributesOfItem(atPath: fullPath)
-                size += (attr[.size] as? Int64 ?? 0)
-            } catch { continue }
-        }
-        return size
-    }
-
-    // MARK: - Memory
-
-    private var physicalMemory: String {
-        // Physical memory co the lay duoc qua ProcessInfo (khong can private API)
-        let info = ProcessInfo.processInfo
-        return "\(info.physicalMemory / 1024 / 1024 / 1024) GB (thuc vat ly)"
-    }
-
-    private var processMemory: String {
-        // VYNEX process memory (khong hardcode)
-        var info = mach_task_basic_info()
-        var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size)/4
-        let kerr: kern_return_t = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: 1) {
-                task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
-            }
-        }
-        if kerr == KERN_SUCCESS {
-            return "\(info.resident_size / 1024 / 1024) MB (trinh trinh VYNEX)"
-        } else {
-            return "Khong co san"
-        }
-    }
-
-    private var memoryPressure: String {
-        return "Binh thuong" // Co the mo rong sau
-    }
-
-    private var resourceWarnings: String {
-        return "Khong co"
-    }
-
-    // MARK: - System
-
-    private var operatingSystem: String {
-        return "iOS"
-    }
-
-    private var systemVersion: String {
-        return UIDevice.current.systemVersion
-    }
-
-    private var systemBuild: String {
-        return UIDevice.current.buildVersion
-    }
-
-    private var runtimeMode: String {
-        #if targetEnvironment(simulator)
-        return "Simulator"
-        #else
-        return "Thiet bi thuc"
-        #endif
-    }
-
-    private var jitAvailability: String {
-        #if targetEnvironment(simulator)
-        return "Khong ho tro (simulator)"
-        #else
-        return "Phat hien tu runtime" // Co the kiem tra thuc te sau
-        #endif
-    }
-
-    private var diagnosticStatus: String {
-        return "Tot"
     }
 }
 
-// MARK: - Device visualization (minh hoa, khong lay CAD thuc)
+// MARK: - Lightweight Interactive Device Visualization
 
-struct VYDeviceVisualizationView: View {
-    @State private var isRotating = false
+private struct VYDeviceVisualizationCard: View {
+    let identity: VYNEXDeviceIdentitySnapshot
+    let storage: VYNEXStorageSnapshot?
+
+    @State private var tiltX: Double = 0
+    @State private var tiltY: Double = 0
+
+    private var frameWidth: CGFloat { identity.isPad ? 186 : 148 }
+    private var frameHeight: CGFloat { identity.isPad ? 248 : 300 }
+    private var outerCorner: CGFloat { identity.isPad ? 20 : 30 }
+    private var innerCorner: CGFloat { identity.isPad ? 14 : 24 }
 
     var body: some View {
-        VStack(spacing: VYNEXSpacing.md) {
-            Text("Thiet bi")
-                .font(VYNEXFont.headline)
-                .foregroundColor(.vyWhite)
+        VYCard {
+            VStack(spacing: VYNEXSpacing.md) {
+                ZStack {
+                    // Subtle side hardware buttons (illustrative)
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(Color.vySecondaryText.opacity(0.45))
+                        .frame(width: 3, height: 34)
+                        .offset(x: frameWidth / 2 + 1.5, y: -24)
 
-            ZStack {
-                // Khung thiet bi (minh hoa vector nhẹ)
-                RoundedRectangle(cornerRadius: VYNEXRadius.xl)
-                    .stroke(Color.vySecondaryText.opacity(0.3), lineWidth: 3)
-                    .frame(width: 260, height: 520)
-                    .background(Color.vySurface)
-                    .cornerRadius(VYNEXRadius.xl)
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(Color.vySecondaryText.opacity(0.45))
+                        .frame(width: 3, height: 22)
+                        .offset(x: -(frameWidth / 2 + 1.5), y: -38)
 
-                // Man hinh
-                RoundedRectangle(cornerRadius: VYNEXRadius.lg)
-                    .fill(Color.black)
-                    .frame(width: 220, height: 420)
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(Color.vySecondaryText.opacity(0.45))
+                        .frame(width: 3, height: 22)
+                        .offset(x: -(frameWidth / 2 + 1.5), y: -8)
 
-                // Notch / Dynamic Island minh hoa
-                Capsule()
-                    .fill(Color.black.opacity(0.8))
-                    .frame(width: 120, height: 28)
-                    .offset(y: -170)
+                    // Metallic chassis frame
+                    RoundedRectangle(cornerRadius: outerCorner, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color(red: 0.16, green: 0.19, blue: 0.25),
+                                    Color(red: 0.08, green: 0.09, blue: 0.12)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: frameWidth, height: frameHeight)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: outerCorner, style: .continuous)
+                                .stroke(Color.white.opacity(0.18), lineWidth: 1.5)
+                        )
+                        .shadow(color: Color.vyPrimary.opacity(0.18), radius: 16, y: 8)
 
-                // Logo VYNEX tren man hinh minh hoa
-                Image("VXLogo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 40, height: 40)
-                    .offset(y: -140)
+                    // Screen glass area
+                    RoundedRectangle(cornerRadius: innerCorner, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color(red: 0x11 / 255.0, green: 0x13 / 255.0, blue: 0x18 / 255.0),
+                                    Color(red: 0x19 / 255.0, green: 0x1D / 255.0, blue: 0x26 / 255.0)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .frame(width: frameWidth - 12, height: frameHeight - 12)
+                        .overlay(screenContent)
+                        .clipShape(RoundedRectangle(cornerRadius: innerCorner, style: .continuous))
+                }
+                .rotation3DEffect(.degrees(tiltY), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
+                .rotation3DEffect(.degrees(tiltX), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            let dx = max(-14, min(14, Double(value.translation.width / 8)))
+                            let dy = max(-10, min(10, Double(-value.translation.height / 10)))
+                            tiltY = dx
+                            tiltX = dy
+                        }
+                        .onEnded { _ in
+                            withAnimation(.spring(response: 0.45, dampingFraction: 0.72)) {
+                                tiltX = 0
+                                tiltY = 0
+                            }
+                        }
+                )
+
+                VStack(spacing: 3) {
+                    Text(identity.modelName)
+                        .font(VYNEXFont.headline)
+                        .foregroundColor(.vyTextPrimary)
+                    Text("\(identity.hardwareIdentifier) • iOS \(identity.iOSVersion) (\(identity.osBuildNumber))")
+                        .font(VYNEXFont.monoCaption)
+                        .foregroundColor(.vySecondaryText)
+                    Text("Illustrative device model (drag gently to tilt). Not an Apple CAD asset.")
+                        .font(VYNEXFont.caption2)
+                        .foregroundColor(.vySecondaryText)
+                        .multilineTextAlignment(.center)
+                }
             }
-            .rotation3DEffect(
-                .degrees(isRotating ? 5 : -5),
-                axis: (x: 0, y: 1, z: 0)
-            )
-            .animation(.easeInOut(duration: 3).repeatForever(autoreverses: true), value: isRotating)
-            .onAppear { isRotating = true }
-
-            Text("Minh hoa thiet bi iPhone (khong la CAD thuc cua Apple)")
-                .font(VYNEXFont.caption2)
-                .foregroundColor(.vySecondaryText)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, VYNEXSpacing.xs)
         }
-        .padding(.vertical, VYNEXSpacing.md)
     }
-}
 
-#Preview {
-    VYNEXDeviceView()
-        .environmentObject(DataManager.shared.model)
+    @ViewBuilder
+    private var screenContent: some View {
+        VStack(spacing: 0) {
+            // Top cutout matched to device class
+            switch identity.cutoutStyle {
+            case .dynamicIsland:
+                Capsule()
+                    .fill(Color.black)
+                    .frame(width: 44, height: 12)
+                    .padding(.top, 9)
+            case .notch:
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.black)
+                    .frame(width: 62, height: 15)
+                    .offset(y: -4)
+            case .classic:
+                Circle()
+                    .fill(Color.white.opacity(0.15))
+                    .frame(width: 5, height: 5)
+                    .padding(.top, 8)
+            }
+
+            Spacer(minLength: 10)
+
+            Image("VXLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 42, height: 42)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            Text("VYNEX")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(.white)
+                .padding(.top, 6)
+
+            Text(identity.architecture)
+                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .foregroundColor(Color.vyPrimary)
+                .padding(.top, 2)
+
+            if let fraction = storage?.usageFraction {
+                VStack(spacing: 4) {
+                    VYProgressBar(fraction: fraction, tint: .vyPrimary)
+                        .frame(width: frameWidth - 44)
+                    Text("\(Int(fraction * 100))% Storage Used")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundColor(Color(red: 0x92 / 255.0, green: 0x99 / 255.0, blue: 0xA8 / 255.0))
+                }
+                .padding(.top, 14)
+            }
+
+            Spacer(minLength: 10)
+
+            // Home indicator bar
+            Capsule()
+                .fill(Color.white.opacity(0.35))
+                .frame(width: 46, height: 3.5)
+                .padding(.bottom, 7)
+        }
+    }
 }

@@ -2,57 +2,133 @@
 //  VYNEXDesignSystem.swift
 //  VYNEX
 //
-//  Design system cho VYNEX - iOS Application Virtualization & IPA Runtime
-//  Brand identity:
-//    Background: #111318
+//  Coherent native iOS design system for VYNEX.
+//  Brand palette (dark appearance exact hex):
+//    Background:           #111318
 //    Secondary background: #191D26
-//    Primary blue: #536DFE
-//    White: #FFFFFF
-//    Secondary text: #9299A8
+//    Primary blue:         #536DFE
+//    Primary text (dark):  #FFFFFF
+//    Secondary text:       #9299A8
+//  Supports both Light and Dark appearances cleanly.
 //
 
 import SwiftUI
+import UIKit
 
-// MARK: - Màu chủ đề VYNEX
+// MARK: - Appearance Mode
+
+enum VYNEXAppearanceMode: String, CaseIterable, Identifiable {
+    case dark = "dark"
+    case system = "system"
+    case light = "light"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .dark: return "Dark (VYNEX Default)"
+        case .system: return "Match System"
+        case .light: return "Light"
+        }
+    }
+
+    var preferredColorScheme: ColorScheme? {
+        switch self {
+        case .dark: return .dark
+        case .system: return nil
+        case .light: return .light
+        }
+    }
+}
+
+// MARK: - Brand Color Tokens
 
 extension Color {
-    /// Màu nền chính #111318
+    private static func dynamic(dark: UIColor, light: UIColor) -> Color {
+        Color(UIColor { traits in
+            traits.userInterfaceStyle == .light ? light : dark
+        })
+    }
+
+    /// Primary background (#111318 in Dark, #F4F6FA in Light)
     static var vyBackground: Color {
-        Color(red: 0.067, green: 0.075, blue: 0.094)
+        dynamic(
+            dark: UIColor(red: 0x11 / 255.0, green: 0x13 / 255.0, blue: 0x18 / 255.0, alpha: 1.0),
+            light: UIColor(red: 0xF4 / 255.0, green: 0xF6 / 255.0, blue: 0xFA / 255.0, alpha: 1.0)
+        )
     }
-    /// Màu nền thứ cấp #191D26
+
+    /// Secondary surface / card (#191D26 in Dark, #FFFFFF in Light)
     static var vySurface: Color {
-        Color(red: 0.098, green: 0.114, blue: 0.149)
+        dynamic(
+            dark: UIColor(red: 0x19 / 255.0, green: 0x1D / 255.0, blue: 0x26 / 255.0, alpha: 1.0),
+            light: UIColor.white
+        )
     }
-    /// Màu chính #536DFE
+
+    /// Elevated subtle surface for nested rows and inputs
+    static var vyElevatedSurface: Color {
+        dynamic(
+            dark: UIColor(red: 0x21 / 255.0, green: 0x26 / 255.0, blue: 0x33 / 255.0, alpha: 1.0),
+            light: UIColor(red: 0xEB / 255.0, green: 0xEF / 255.0, blue: 0xF6 / 255.0, alpha: 1.0)
+        )
+    }
+
+    /// Subtle hairline border
+    static var vyBorder: Color {
+        dynamic(
+            dark: UIColor.white.withAlphaComponent(0.08),
+            light: UIColor.black.withAlphaComponent(0.08)
+        )
+    }
+
+    /// Primary brand accent (#536DFE)
     static var vyPrimary: Color {
-        Color(red: 0.325, green: 0.427, blue: 0.996)
+        Color(red: 0x53 / 255.0, green: 0x6D / 255.0, blue: 0xFE / 255.0)
     }
-    /// Màu trắng #FFFFFF
-    static var vyWhite: Color {
-        Color.white
+
+    /// Primary foreground ink (#FFFFFF in Dark, #111318 in Light)
+    static var vyTextPrimary: Color {
+        dynamic(
+            dark: UIColor.white,
+            light: UIColor(red: 0x11 / 255.0, green: 0x13 / 255.0, blue: 0x18 / 255.0, alpha: 1.0)
+        )
     }
-    /// Màu văn bản thứ cấp #9299A8
+
+    /// Secondary text (#9299A8 in Dark, #5A6275 in Light)
     static var vySecondaryText: Color {
-        Color(red: 0.573, green: 0.600, blue: 0.659)
+        dynamic(
+            dark: UIColor(red: 0x92 / 255.0, green: 0x99 / 255.0, blue: 0xA8 / 255.0, alpha: 1.0),
+            light: UIColor(red: 0x5A / 255.0, green: 0x62 / 255.0, blue: 0x75 / 255.0, alpha: 1.0)
+        )
     }
+
+    /// Semantic status colors
+    static var vySuccess: Color { Color(red: 0.18, green: 0.80, blue: 0.44) }
+    static var vyWarning: Color { Color(red: 0.96, green: 0.68, blue: 0.18) }
+    static var vyDanger: Color { Color(red: 0.94, green: 0.32, blue: 0.32) }
+    static var vyWhite: Color { Color.white }
 }
 
-// MARK: - Typography
+// MARK: - Accessible Typography
 
 enum VYNEXFont {
-    static let title = Font.system(size: 34, weight: .bold, design: .default)
-    static let title2 = Font.system(size: 28, weight: .bold, design: .default)
-    static let headline = Font.system(size: 17, weight: .semibold, design: .default)
-    static let subheadline = Font.system(size: 15, weight: .medium, design: .default)
-    static let body = Font.system(size: 17, weight: .regular, design: .default)
-    static let callout = Font.system(size: 16, weight: .regular, design: .default)
-    static let footnote = Font.system(size: 13, weight: .regular, design: .default)
-    static let caption = Font.system(size: 12, weight: .regular, design: .default)
-    static let caption2 = Font.system(size: 11, weight: .regular, design: .default)
+    static let largeTitle = Font.system(.largeTitle, design: .default).weight(.bold)
+    static let title = Font.system(.title, design: .default).weight(.bold)
+    static let title2 = Font.system(.title2, design: .default).weight(.bold)
+    static let title3 = Font.system(.title3, design: .default).weight(.semibold)
+    static let headline = Font.system(.headline, design: .default)
+    static let subheadline = Font.system(.subheadline, design: .default).weight(.medium)
+    static let body = Font.system(.body, design: .default)
+    static let callout = Font.system(.callout, design: .default)
+    static let footnote = Font.system(.footnote, design: .default)
+    static let caption = Font.system(.caption, design: .default)
+    static let caption2 = Font.system(.caption2, design: .default)
+    static let monoCaption = Font.system(.caption, design: .monospaced)
+    static let monoFootnote = Font.system(.footnote, design: .monospaced)
 }
 
-// MARK: - Spacing
+// MARK: - Spacing & Radii
 
 enum VYNEXSpacing {
     static let xs: CGFloat = 4
@@ -60,129 +136,253 @@ enum VYNEXSpacing {
     static let md: CGFloat = 16
     static let lg: CGFloat = 24
     static let xl: CGFloat = 32
-    static let xxl: CGFloat = 48
 }
-
-// MARK: - Corner radius
 
 enum VYNEXRadius {
     static let sm: CGFloat = 8
     static let md: CGFloat = 12
     static let lg: CGFloat = 16
-    static let xl: CGFloat = 20
-    static let circle: CGFloat = 999
+    static let xl: CGFloat = 22
 }
 
-// MARK: - Components
+// MARK: - Core UI Components
 
-/// Card nền tối dùng cho dashboard
 struct VYCard<Content: View>: View {
     let content: Content
-    init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
     var body: some View {
         content
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(VYNEXSpacing.md)
             .background(Color.vySurface)
-            .cornerRadius(VYNEXRadius.lg)
+            .clipShape(RoundedRectangle(cornerRadius: VYNEXRadius.lg, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: VYNEXRadius.lg, style: .continuous)
+                    .stroke(Color.vyBorder, lineWidth: 1)
+            )
     }
 }
 
-/// Nút chính VYNEX (màu primary)
 struct VYPrimaryButton: View {
     let title: String
+    var systemImage: String? = nil
+    var isLoading: Bool = false
     let action: () -> Void
+
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(VYNEXFont.headline)
-                .foregroundColor(.vyWhite)
-                .frame(maxWidth: .infinity)
-                .padding(VYNEXSpacing.md)
-                .background(Color.vyPrimary)
-                .cornerRadius(VYNEXRadius.md)
+            HStack(spacing: VYNEXSpacing.sm) {
+                if isLoading {
+                    ProgressView()
+                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                } else if let systemImage {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 15, weight: .semibold))
+                }
+                Text(title)
+                    .font(VYNEXFont.headline)
+            }
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .padding(.horizontal, VYNEXSpacing.md)
+            .background(Color.vyPrimary)
+            .clipShape(RoundedRectangle(cornerRadius: VYNEXRadius.md, style: .continuous))
         }
         .buttonStyle(.plain)
     }
 }
 
-/// Nút viền (outline)
 struct VYOutlineButton: View {
     let title: String
+    var systemImage: String? = nil
+    var tint: Color = .vyPrimary
     let action: () -> Void
+
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(VYNEXFont.headline)
-                .foregroundColor(.vyPrimary)
-                .frame(maxWidth: .infinity)
-                .padding(VYNEXSpacing.md)
-                .background(Color.clear)
-                .overlay(
-                    RoundedRectangle(cornerRadius: VYNEXRadius.md)
-                        .stroke(Color.vyPrimary, lineWidth: 1.5)
-                )
+            HStack(spacing: VYNEXSpacing.xs) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 14, weight: .semibold))
+                }
+                Text(title)
+                    .font(VYNEXFont.subheadline.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .foregroundColor(tint)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .padding(.horizontal, VYNEXSpacing.sm)
+            .background(tint.opacity(0.10))
+            .clipShape(RoundedRectangle(cornerRadius: VYNEXRadius.md, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: VYNEXRadius.md, style: .continuous)
+                    .stroke(tint.opacity(0.35), lineWidth: 1)
+            )
         }
         .buttonStyle(.plain)
     }
 }
 
-/// Label thống kê nhỏ (Home dashboard)
 struct VYStatCard: View {
     let title: String
     let value: String
     let icon: String
+    var accent: Color = .vyPrimary
+
     var body: some View {
         VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
             HStack(spacing: VYNEXSpacing.xs) {
                 Image(systemName: icon)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.vyPrimary)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(accent)
                 Text(title)
-                    .font(VYNEXFont.caption2)
+                    .font(VYNEXFont.caption)
                     .foregroundColor(.vySecondaryText)
+                    .lineLimit(1)
             }
             Text(value)
-                .font(VYNEXFont.title2)
-                .foregroundColor(.vyWhite)
+                .font(VYNEXFont.title3)
+                .foregroundColor(.vyTextPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(VYNEXSpacing.md)
         .background(Color.vySurface)
-        .cornerRadius(VYNEXRadius.lg)
+        .clipShape(RoundedRectangle(cornerRadius: VYNEXRadius.lg, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: VYNEXRadius.lg, style: .continuous)
+                .stroke(Color.vyBorder, lineWidth: 1)
+        )
     }
 }
 
-/// Row hiển thị thông tin thiết bị (Device dashboard)
 struct VYInfoRow: View {
     let title: String
     let value: String
+    var isMonospaced: Bool = false
+
     var body: some View {
-        HStack(spacing: VYNEXSpacing.md) {
+        HStack(alignment: .firstTextBaseline, spacing: VYNEXSpacing.md) {
             Text(title)
-                .font(VYNEXFont.body)
+                .font(VYNEXFont.subheadline)
                 .foregroundColor(.vySecondaryText)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: VYNEXSpacing.sm)
             Text(value)
-                .font(VYNEXFont.body)
-                .foregroundColor(.vyWhite)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+                .font(isMonospaced ? VYNEXFont.monoFootnote : VYNEXFont.subheadline)
+                .foregroundColor(.vyTextPrimary)
                 .multilineTextAlignment(.trailing)
+                .textSelection(.enabled)
         }
-        .padding(.vertical, VYNEXSpacing.xs)
-        .padding(.horizontal, VYNEXSpacing.md)
-        .background(Color.vySurface)
-        .cornerRadius(VYNEXRadius.md)
+        .padding(.vertical, 6)
     }
 }
 
-/// Section header
 struct VYSectionHeader: View {
     let title: String
+    var trailing: String? = nil
+
     var body: some View {
-        Text(title)
-            .font(VYNEXFont.headline)
-            .foregroundColor(.vyWhite)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, VYNEXSpacing.md)
+        HStack {
+            Text(title)
+                .font(VYNEXFont.headline)
+                .foregroundColor(.vyTextPrimary)
+            Spacer()
+            if let trailing {
+                Text(trailing)
+                    .font(VYNEXFont.caption)
+                    .foregroundColor(.vySecondaryText)
+            }
+        }
+        .padding(.horizontal, 2)
+    }
+}
+
+struct VYStatusBadge: View {
+    let text: String
+    var systemImage: String? = nil
+    var color: Color = .vyPrimary
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.system(size: 11, weight: .semibold))
+            }
+            Text(text)
+                .font(VYNEXFont.caption2.weight(.semibold))
+                .lineLimit(1)
+        }
+        .foregroundColor(color)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(color.opacity(0.14))
+        .clipShape(Capsule())
+    }
+}
+
+struct VYProgressBar: View {
+    let fraction: Double
+    var tint: Color = .vyPrimary
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.vyElevatedSurface)
+                Capsule()
+                    .fill(tint)
+                    .frame(width: max(4, geo.size.width * CGFloat(min(1.0, max(0.0, fraction)))))
+            }
+        }
+        .frame(height: 8)
+    }
+}
+
+struct VYAppIconView: View {
+    let image: UIImage?
+    var size: CGFloat = 52
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    Color.vyElevatedSurface
+                    Image(systemName: "app.fill")
+                        .font(.system(size: size * 0.42, weight: .medium))
+                        .foregroundColor(.vySecondaryText)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                .stroke(Color.vyBorder, lineWidth: 1)
+        )
+    }
+}
+
+extension VYNEXRuntimeState {
+    var badgeColor: Color {
+        switch self {
+        case .notImported: return .vySecondaryText
+        case .ready: return .vySuccess
+        case .launching: return .vyPrimary
+        case .running: return .vyPrimary
+        case .stopped: return .vySecondaryText
+        case .failed: return .vyDanger
+        case .unsupported: return .vyWarning
+        }
     }
 }

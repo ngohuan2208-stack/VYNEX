@@ -286,7 +286,7 @@ struct LCSettingsView: View {
                 Section {
                     HStack {
                         Image("GitHub")
-                        Button("VyNEX/VyNEX") {
+                        Button("LiveContainer/LiveContainer (Upstream)") {
                             openGitHub()
                         }
                     }
@@ -460,7 +460,7 @@ struct LCSettingsView: View {
     }
     
     func openGitHub() {
-        UIApplication.shared.open(URL(string: "https://github.com/VyNEX/VyNEX")!)
+        UIApplication.shared.open(URL(string: "https://github.com/LiveContainer/LiveContainer")!)
     }
     
     func openGitHub2() {

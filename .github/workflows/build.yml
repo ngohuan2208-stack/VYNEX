@@ -1,10 +1,8 @@
-name: Xcode - Build
+name: Legacy Upstream Build (Manual)
 
-on: 
-  push:
-  pull_request:
+on:
   workflow_dispatch:
-    inputs: 
+    inputs:
       release__nightly:
         description: Create a nightly release
         type: boolean
@@ -15,7 +13,7 @@ jobs:
     name: Build using xcodebuild command
     runs-on: xcode-27
     env:
-      scheme: LiveContainer
+      scheme: VYNEX
       archive_path: archive
     outputs:
       scheme: ${{ steps.scheme.outputs.scheme }}

@@ -328,7 +328,7 @@ final class LCAppBannerViewController: UIViewController, UIContextMenuInteractio
         }
 
         do {
-            guard let image = configuration.model.appInfo.generateVyNEXWrappedIcon(with: style),
+            guard let image = configuration.model.appInfo.generateLiveContainerWrappedIcon(with: style),
                   let imageData = image.pngData() else {
                 throw CocoaError(.fileWriteUnknown)
             }

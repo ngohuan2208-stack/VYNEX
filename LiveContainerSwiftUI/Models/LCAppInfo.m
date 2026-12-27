@@ -5,7 +5,7 @@
 #import <UIKit/UIKit.h>
 #import "LCAppInfo.h"
 #import "LCUtils.h"
-#import "../../VyNEX/LCSharedUtils.h"
+#import "../../LiveContainer/LCSharedUtils.h"
 
 
 @implementation LCAppInfo
@@ -45,7 +45,7 @@
                 @"LCOrientationLock",
                 @"cachedColor",
                 @"LCContainers",
-                @"hideVyNEX",
+                @"hideLiveContainer",
                 @"jitLaunchScriptJs"
             ];
             for(NSString* key in lcAppInfoKeys) {
@@ -226,7 +226,7 @@
     _cachedIconDark = nil;
 }
 
-- (UIImage *)generateVyNEXWrappedIconWithStyle:(GeneratedIconStyle)style {
+- (UIImage *)generateLiveContainerWrappedIconWithStyle:(GeneratedIconStyle)style {
     UIImage* icon = [UIImage generateIconForBundleURL:[NSURL fileURLWithPath:_bundlePath] style:style hasBorder:NO];
     if (![NSUserDefaults.standardUserDefaults boolForKey:@"LCFrameShortcutIcons"]) {
         return icon;
@@ -252,7 +252,7 @@
         appClipUrl = [NSString stringWithFormat:@"vynex://vynex-launch?bundle-name=%@", self.bundlePath.lastPathComponent];
     }
     
-    UIImage* icon = [self generateVyNEXWrappedIconWithStyle:style];
+    UIImage* icon = [self generateLiveContainerWrappedIconWithStyle:style];
     
     NSDictionary *payload = @{
         @"FullScreen": @YES,
@@ -260,25 +260,25 @@
         @"IgnoreManifestScope": @YES,
         @"IsRemovable": @YES,
         @"Label": self.displayName,
-        @"PayloadDescription": [NSString stringWithFormat:@"Web Clip for launching %@ (%@) in VyNEX", self.displayName, self.bundlePath.lastPathComponent],
+        @"PayloadDescription": [NSString stringWithFormat:@"Web Clip for launching %@ (%@) in VYNEX", self.displayName, self.bundlePath.lastPathComponent],
         @"PayloadDisplayName": self.displayName,
         @"PayloadIdentifier": self.bundleIdentifier,
         @"PayloadType": @"com.apple.webClip.managed",
         @"PayloadUUID": NSUUID.UUID.UUIDString,
         @"PayloadVersion": @(1),
         @"Precomposed": @NO,
-        @"toPayloadOrganization": @"VyNEX",
+        @"toPayloadOrganization": @"VYNEX",
         @"URL": appClipUrl
     };
     return @{
         @"ConsentText": @{
-            @"default": [NSString stringWithFormat:@"This profile installs a web clip which opens %@ (%@) in VyNEX", self.displayName, self.bundlePath.lastPathComponent]
+            @"default": [NSString stringWithFormat:@"This profile installs a web clip which opens %@ (%@) in VYNEX", self.displayName, self.bundlePath.lastPathComponent]
         },
         @"PayloadContent": @[payload],
         @"PayloadDescription": payload[@"PayloadDescription"],
         @"PayloadDisplayName": self.displayName,
         @"PayloadIdentifier": self.bundleIdentifier,
-        @"PayloadOrganization": @"VyNEX",
+        @"PayloadOrganization": @"VYNEX",
         @"PayloadRemovalDisallowed": @(NO),
         @"PayloadType": @"Configuration",
         @"PayloadUUID": @"345097fb-d4f7-4a34-ab90-2e3f1ad62eed",
@@ -561,15 +561,15 @@
     
 }
 
-- (bool)hideVyNEX {
-    if(_info[@"hideVyNEX"] != nil) {
-        return [_info[@"hideVyNEX"] boolValue];
+- (bool)hideLiveContainer {
+    if(_info[@"hideLiveContainer"] != nil) {
+        return [_info[@"hideLiveContainer"] boolValue];
     } else {
         return NO;
     }
 }
-- (void)setHideVyNEX:(bool)hideVyNEX {
-    _info[@"hideVyNEX"] = [NSNumber numberWithBool:hideVyNEX];
+- (void)setHideLiveContainer:(bool)hideLiveContainer {
+    _info[@"hideLiveContainer"] = [NSNumber numberWithBool:hideLiveContainer];
     [self save];
 }
 
