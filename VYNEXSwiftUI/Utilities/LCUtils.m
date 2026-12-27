@@ -24,7 +24,10 @@
 #pragma mark Certificate & password
 
 + (NSData *)certificateData {
-    NSUserDefaults* nud = [[NSUserDefaults alloc] initWithSuiteName:[LCSharedUtils appGroupID]];
+    NSString *groupID = [LCSharedUtils appGroupID];
+    NSUserDefaults* nud = (groupID.length > 0 && ![groupID isEqualToString:@"Unknown"])
+        ? [[NSUserDefaults alloc] initWithSuiteName:groupID]
+        : nil;
     if(!nud) {
         nud = NSUserDefaults.standardUserDefaults;
     }
@@ -34,23 +37,32 @@
 
 + (void)setCertificatePassword:(NSString *)certPassword {
     [NSUserDefaults.standardUserDefaults setObject:certPassword forKey:@"LCCertificatePassword"];
-    [[[NSUserDefaults alloc] initWithSuiteName:[LCSharedUtils appGroupID]] setObject:certPassword forKey:@"LCCertificatePassword"];
+    NSString *groupID = [LCSharedUtils appGroupID];
+    if (groupID.length > 0 && ![groupID isEqualToString:@"Unknown"]) {
+        [[[NSUserDefaults alloc] initWithSuiteName:groupID] setObject:certPassword forKey:@"LCCertificatePassword"];
+    }
 }
 
 
 #pragma mark Multitasking
 + (NSString *)liveProcessBundleIdentifier {
     // first check if we have LiveProcess extension in our own bundle
-    NSBundle *liveProcessBundle = [NSBundle bundleWithPath:[NSBundle.mainBundle.builtInPlugInsPath stringByAppendingPathComponent:@"LiveProcess.appex"]];
-    if(liveProcessBundle) {
-        return liveProcessBundle.bundleIdentifier;
+    NSString *plugInsPath = NSBundle.mainBundle.builtInPlugInsPath;
+    if (plugInsPath) {
+        NSBundle *liveProcessBundle = [NSBundle bundleWithPath:[plugInsPath stringByAppendingPathComponent:@"LiveProcess.appex"]];
+        if(liveProcessBundle) {
+            return liveProcessBundle.bundleIdentifier;
+        }
     }
     
     // in LC2, attempt to guess LC1's LiveProcess extension
-    NSString *bundleID = [[@"com.vynex.app" stringByAppendingPathExtension:LCSharedUtils.teamIdentifier]
-                          stringByAppendingPathExtension:@"LiveProcess"];
-    if([NSExtension extensionWithIdentifier:bundleID error:nil]) {
-        return bundleID;
+    NSString *teamId = LCSharedUtils.teamIdentifier;
+    if (teamId.length > 0) {
+        NSString *bundleID = [[@"com.vynex.app" stringByAppendingPathExtension:teamId]
+                              stringByAppendingPathExtension:@"LiveProcess"];
+        if([NSExtension extensionWithIdentifier:bundleID error:nil]) {
+            return bundleID;
+        }
     }
     
     return nil;
@@ -194,7 +206,17 @@
 }
 
 + (NSString *)appUrlScheme {
-    return NSBundle.mainBundle.infoDictionary[@"CFBundleURLTypes"][0][@"CFBundleURLSchemes"][0];
+    NSArray *urlTypes = NSBundle.mainBundle.infoDictionary[@"CFBundleURLTypes"];
+    if ([urlTypes isKindOfClass:NSArray.class] && urlTypes.count > 0) {
+        NSDictionary *firstType = urlTypes.firstObject;
+        if ([firstType isKindOfClass:NSDictionary.class]) {
+            NSArray *schemes = firstType[@"CFBundleURLSchemes"];
+            if ([schemes isKindOfClass:NSArray.class] && schemes.count > 0 && [schemes.firstObject isKindOfClass:NSString.class]) {
+                return schemes.firstObject;
+            }
+        }
+    }
+    return @"vynex";
 }
 
 + (BOOL)isAppGroupAltStoreLike {

@@ -8,7 +8,13 @@
 import LocalAuthentication
 
 extension LCUtils {
-    public static let appGroupUserDefault = UserDefaults.init(suiteName: LCSharedUtils.appGroupID()) ?? UserDefaults.standard
+    public static let appGroupUserDefault: UserDefaults = {
+        if let groupID = LCSharedUtils.appGroupID(), !groupID.isEmpty, groupID != "Unknown",
+           let defaults = UserDefaults(suiteName: groupID) {
+            return defaults
+        }
+        return UserDefaults.standard
+    }()
     
     public static func signTweaks(tweakFolderUrl: URL, force : Bool = false, progressHandler : ((Progress) -> Void)? = nil) async throws {
         guard LCSharedUtils.certificatePassword() != nil else {

@@ -94,23 +94,25 @@ struct VYNEXLibraryView: View {
     }
 
     var body: some View {
-        NavigationView {
+        let apps = displayedApps
+        let duplicates = duplicateBundleIDs
+        return NavigationView {
             VStack(spacing: 0) {
                 searchAndFilterBar
 
-                if displayedApps.isEmpty {
+                if apps.isEmpty {
                     emptyStateView
                 } else {
                     ScrollView {
                         LazyVStack(spacing: VYNEXSpacing.sm) {
-                            ForEach(displayedApps) { app in
+                            ForEach(apps) { app in
                                 Button {
                                     selectedApp = app
                                 } label: {
                                     VYLibraryAppCard(
                                         app: app,
                                         state: runtimeService.state(for: app),
-                                        hasMultipleCopies: duplicateBundleIDs.contains(app.bundleIdentifier)
+                                        hasMultipleCopies: duplicates.contains(app.bundleIdentifier)
                                     )
                                 }
                                 .buttonStyle(.plain)

@@ -83,9 +83,7 @@ struct VYNEXHomeView: View {
                     .environmentObject(deviceService)
             }
             .onAppear {
-                if deviceService.storageSnapshot == nil {
-                    deviceService.refreshAll()
-                }
+                deviceService.refreshIfNeeded()
             }
         }
         .navigationViewStyle(StackNavigationViewStyle())

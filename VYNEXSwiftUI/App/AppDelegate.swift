@@ -17,9 +17,10 @@ import Intents
         }
         
         // allow new scene pop up as a new fullscreen window
-        method_exchangeImplementations(
-            class_getInstanceMethod(UIApplication.self, #selector(UIApplication.requestSceneSessionActivation(_ :userActivity:options:errorHandler:)))!,
-            class_getInstanceMethod(UIApplication.self, #selector(UIApplication.hook_requestSceneSessionActivation(_:userActivity:options:errorHandler:)))!)
+        if let origMethod = class_getInstanceMethod(UIApplication.self, #selector(UIApplication.requestSceneSessionActivation(_:userActivity:options:errorHandler:))),
+           let hookMethod = class_getInstanceMethod(UIApplication.self, #selector(UIApplication.hook_requestSceneSessionActivation(_:userActivity:options:errorHandler:))) {
+            method_exchangeImplementations(origMethod, hookMethod)
+        }
 
         // remove symbol caches if user upgraded iOS
         if let lastIOSBuildVersion = LCUtils.appGroupUserDefault.string(forKey: "LCLastIOSBuildVersion"),
@@ -49,13 +50,16 @@ import Intents
     }
 }
 
-class SceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject { // Make SceneDelegate conform ObservableObject
+class SceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject {
+    static weak var activeWindowScene: UIWindowScene?
     var window: UIWindow?
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-        self.window = (scene as? UIWindowScene)?.keyWindow
+        if let windowScene = scene as? UIWindowScene {
+            Self.activeWindowScene = windowScene
+            self.window = windowScene.keyWindow ?? windowScene.windows.first
+        }
     }
-    
 }
 
 
@@ -67,12 +71,11 @@ class SceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject { // Make
         options: UIScene.ActivationRequestOptions?,
         errorHandler: ((any Error) -> Void)? = nil
     ) {
-        var newOptions = options
-        if newOptions == nil {
-            newOptions = UIScene.ActivationRequestOptions()
+        let resolvedOptions = options ?? UIScene.ActivationRequestOptions()
+        if let keyWindow = self.keyWindow {
+            resolvedOptions._setRequestFullscreen(UIScreen.main.bounds == keyWindow.bounds)
         }
-        newOptions!._setRequestFullscreen(UIScreen.main.bounds == self.keyWindow!.bounds)
-        self.hook_requestSceneSessionActivation(sceneSession, userActivity: userActivity, options: newOptions, errorHandler: errorHandler)
+        self.hook_requestSceneSessionActivation(sceneSession, userActivity: userActivity, options: resolvedOptions, errorHandler: errorHandler)
     }
     
 }

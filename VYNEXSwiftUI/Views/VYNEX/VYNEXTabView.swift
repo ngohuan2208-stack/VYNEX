@@ -11,7 +11,6 @@ import UIKit
 
 struct VYNEXTabView: View {
     @EnvironmentObject var sharedModel: SharedModel
-    @EnvironmentObject var sceneDelegate: SceneDelegate
     @StateObject private var runtimeService = VYNEXRuntimeService.shared
     @StateObject private var deviceService = VYNEXDeviceInfoService.shared
     @StateObject private var downloadHelper = DownloadHelper()
@@ -27,6 +26,10 @@ struct VYNEXTabView: View {
 
     private var appearanceMode: VYNEXAppearanceMode {
         VYNEXAppearanceMode(rawValue: appearanceModeRaw) ?? .dark
+    }
+
+    private var currentWindowScene: UIWindowScene? {
+        SceneDelegate.activeWindowScene ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
     }
 
     var body: some View {
@@ -106,10 +109,10 @@ struct VYNEXTabView: View {
             checkLastLaunchError()
             checkTeamId()
             checkPrivateContainerBookmark()
-            deviceService.refreshAll()
+            deviceService.refreshIfNeeded()
         }
         .onReceive(sceneDisconnectPublisher) { notification in
-            if let scene1 = sceneDelegate.window?.windowScene,
+            if let scene1 = currentWindowScene,
                let scene2 = notification.object as? UIWindowScene,
                scene1 == scene2,
                shouldToggleMainWindowOpen {
@@ -149,7 +152,7 @@ struct VYNEXTabView: View {
     }
 
     private func closeDuplicatedWindow() {
-        if let session = sceneDelegate.window?.windowScene?.session, DataManager.shared.model.mainWindowOpened {
+        if let session = currentWindowScene?.session, DataManager.shared.model.mainWindowOpened {
             UIApplication.shared.requestSceneSessionDestruction(session, options: nil) { error in
                 NSLog("[VYNEX] Scene destruction error: %@", error.localizedDescription)
             }

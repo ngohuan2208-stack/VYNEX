@@ -101,6 +101,14 @@ struct VYNEXAppCompatibilityReport: Equatable {
 
 // MARK: - LCAppModel Identifiable + Convenience
 
+private enum VYNEXIconMemoryCache {
+    static let shared: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 96
+        return cache
+    }()
+}
+
 extension LCAppModel: Identifiable {
     public var id: String {
         appInfo.relativeBundlePath ?? appInfo.bundlePath() ?? bundleIdentifier
@@ -111,25 +119,27 @@ extension LCAppModel: Identifiable {
         if let build = infoPlist?["CFBundleVersion"] as? String, !build.isEmpty {
             return build
         }
-        if let bundlePath = appInfo.bundlePath(),
-           let plist = NSDictionary(contentsOfFile: (bundlePath as NSString).appendingPathComponent("Info.plist")),
-           let build = plist["CFBundleVersion"] as? String, !build.isEmpty {
-            return build
-        }
         return "Unavailable"
     }
 
     var minimumOSVersion: String {
-        if let bundlePath = appInfo.bundlePath(),
-           let plist = NSDictionary(contentsOfFile: (bundlePath as NSString).appendingPathComponent("Info.plist")),
-           let minOS = plist["MinimumOSVersion"] as? String, !minOS.isEmpty {
+        let infoPlist = appInfo.info()
+        if let minOS = infoPlist?["MinimumOSVersion"] as? String, !minOS.isEmpty {
             return minOS
         }
         return "Unavailable"
     }
 
     func resolvedIcon(darkMode: Bool = false) -> UIImage? {
-        appInfo.iconIsDarkIcon(darkMode)
+        let key = "\(id)|\(darkMode ? "1" : "0")" as NSString
+        if let cached = VYNEXIconMemoryCache.shared.object(forKey: key) {
+            return cached
+        }
+        if let icon = appInfo.iconIsDarkIcon(darkMode) {
+            VYNEXIconMemoryCache.shared.setObject(icon, forKey: key)
+            return icon
+        }
+        return nil
     }
 }
 
@@ -191,19 +201,19 @@ final class VYNEXRuntimeService: ObservableObject {
     // MARK: - State Queries
 
     func state(for app: LCAppModel) -> VYNEXRuntimeState {
-        if app.isAppRunning {
-            return .running
-        }
         if let stored = statesByAppID[app.id] {
             return stored
         }
-        if app.appInfo.bundlePath() == nil || !FileManager.default.fileExists(atPath: app.appInfo.bundlePath() ?? "") {
+        if app.isAppRunning {
+            return .running
+        }
+        guard let path = app.appInfo.bundlePath(), !path.isEmpty else {
             return .notImported
         }
         if isSimulator {
             return .unsupported("Guest IPA execution requires a physical iOS device.")
         }
-        if app.uiIs32bit && (app.uiSelected32BitEmulator.isEmpty) {
+        if app.uiIs32bit && app.uiSelected32BitEmulator.isEmpty {
             return .unsupported("32-bit executable requires a configured translation layer.")
         }
         return .ready

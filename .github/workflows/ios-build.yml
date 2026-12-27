@@ -20,116 +20,30 @@ concurrency:
 env:
   PROJECT_NAME: VYNEX.xcodeproj
   SCHEME_NAME: VYNEX
-  DESTINATION_SIMULATOR: 'generic/platform=iOS Simulator'
-  DESTINATION_GENERIC_DEVICE: 'generic/platform=iOS'
 
 jobs:
   build:
-    name: iOS Build (Debug + Release)
+    name: Fast iOS Release Build & IPA
     runs-on: macos-latest
     permissions:
       contents: write
 
     steps:
-      - name: 1. Checkout VYNEX repository
+      - name: 1. Checkout VYNEX (shallow + submodules)
         uses: actions/checkout@v4
         with:
           submodules: recursive
-          fetch-depth: 0
+          fetch-depth: 1
 
-      - name: 2. Initialize required submodules
-        run: |
-          git submodule update --init --recursive
-          echo "=== Submodule Status ==="
-          git submodule status
+      - name: 2. Cache Swift Package Manager dependencies
+        uses: actions/cache@v4
+        with:
+          path: SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('VYNEX.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            spm-${{ runner.os }}-
 
-      - name: 3. Inspect Xcode and SDK environment
-        run: |
-          xcodebuild -version
-          swift --version
-          /usr/bin/xcode-select -p
-          xcodebuild -showsdks
-
-      - name: 4. Resolve Swift Package dependencies
-        run: |
-          set -o pipefail
-          xcodebuild -resolvePackageDependencies \
-            -project "${PROJECT_NAME}" \
-            -scheme "${SCHEME_NAME}" \
-            | tee BuildLog_SPM.log
-
-      - name: 5. Validate project and schemes
-        id: validate
-        run: |
-          echo "=== Project Listing ==="
-          xcodebuild -list -project "${PROJECT_NAME}" | tee ProjectSchemes.log
-          if ! grep -Fq "${SCHEME_NAME}" ProjectSchemes.log; then
-            echo "::error::Scheme '${SCHEME_NAME}' not found in ${PROJECT_NAME}."
-            exit 1
-          fi
-          echo "scheme_found=true" >> "$GITHUB_OUTPUT"
-
-      - name: 6. Debug — Build iOS Simulator (arm64)
-        id: debug_simulator
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -project "${PROJECT_NAME}" \
-            -scheme "${SCHEME_NAME}" \
-            -configuration Debug \
-            -destination "${DESTINATION_SIMULATOR}" \
-            -derivedDataPath DerivedData_Simulator \
-            ARCHS=arm64 \
-            ONLY_ACTIVE_ARCH=YES \
-            CODE_SIGNING_ALLOWED=NO \
-            | tee BuildLog_Simulator_Debug.log
-
-      - name: 7. Debug — Build generic iOS device (unsigned)
-        id: debug_device
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -project "${PROJECT_NAME}" \
-            -scheme "${SCHEME_NAME}" \
-            -configuration Debug \
-            -destination "${DESTINATION_GENERIC_DEVICE}" \
-            -derivedDataPath DerivedData_Device \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            | tee BuildLog_Device_Debug.log
-
-      - name: 8. Release — Build iOS Simulator (arm64)
-        id: release_simulator
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -project "${PROJECT_NAME}" \
-            -scheme "${SCHEME_NAME}" \
-            -configuration Release \
-            -destination "${DESTINATION_SIMULATOR}" \
-            -derivedDataPath DerivedData_Simulator \
-            ARCHS=arm64 \
-            ONLY_ACTIVE_ARCH=YES \
-            CODE_SIGNING_ALLOWED=NO \
-            | tee BuildLog_Simulator_Release.log
-
-      - name: 9. Release — Build generic iOS device (unsigned)
-        id: release_device
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -project "${PROJECT_NAME}" \
-            -scheme "${SCHEME_NAME}" \
-            -configuration Release \
-            -destination "${DESTINATION_GENERIC_DEVICE}" \
-            -derivedDataPath DerivedData_Device \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            | tee BuildLog_Device_Release.log
-
-      - name: 10. Release — Archive and export IPA (signed when credentials configured, unsigned archive otherwise)
+      - name: 3. Archive VYNEX (Release arm64)
         id: archive_export
         env:
           IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
@@ -138,13 +52,11 @@ jobs:
           IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
           IOS_EXPORT_OPTIONS: ${{ secrets.IOS_EXPORT_OPTIONS }}
         run: |
-          set -o pipefail
+          set -euo pipefail
           mkdir -p build
 
           if [ -n "$IOS_CERTIFICATE_BASE64" ] && [ -n "$IOS_PROVISIONING_PROFILE_BASE64" ] && [ -n "$IOS_TEAM_ID" ]; then
             echo "signing_mode=signed" >> "$GITHUB_OUTPUT"
-            echo "Signing credentials detected. Configuring temporary keychain."
-
             KEYCHAIN_PATH="$RUNNER_TEMP/vynex-build.keychain-db"
             KEYCHAIN_PASS="$(uuidgen)"
             CERT_PATH="$RUNNER_TEMP/certificate.p12"
@@ -166,10 +78,15 @@ jobs:
               -project "${PROJECT_NAME}" \
               -scheme "${SCHEME_NAME}" \
               -configuration Release \
-              -destination "${DESTINATION_GENERIC_DEVICE}" \
+              -sdk iphoneos \
+              -arch arm64 \
               -archivePath "build/VYNEX.xcarchive" \
+              -clonedSourcePackagesDirPath SourcePackages \
+              COMPILER_INDEX_STORE_ENABLE=NO \
+              DEBUG_INFORMATION_FORMAT=dwarf \
+              ONLY_ACTIVE_ARCH=YES \
               DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
-              | tee BuildLog_Archive_Release.log
+              -quiet | tee BuildLog_Archive_Release.log
 
             if [ -n "$IOS_EXPORT_OPTIONS" ]; then
               EXPORT_PLIST="$RUNNER_TEMP/ExportOptions.plist"
@@ -184,113 +101,156 @@ jobs:
                 echo "ipa_exported=true" >> "$GITHUB_OUTPUT"
               fi
             else
-              echo "::warning::IOS_EXPORT_OPTIONS secret not configured; skipping signed IPA export."
               echo "ipa_exported=false" >> "$GITHUB_OUTPUT"
             fi
 
             rm -f "$CERT_PATH" "$PROFILE_PATH"
             security delete-keychain "$KEYCHAIN_PATH" || true
           else
-            echo "signing_mode=unsigned" >> "$GITHUB_OUTPUT"
+            echo "signing_mode=adhoc" >> "$GITHUB_OUTPUT"
             echo "ipa_exported=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::No iOS signing secrets configured. Producing an unsigned VYNEX.xcarchive only (NOT a signed, ready-to-install IPA)."
 
+            # Build with ad-hoc code signing enabled (matching upstream LiveContainer)
+            # so every Mach-O binary receives a valid LC_CODE_SIGNATURE and embedded entitlements.
             xcodebuild archive \
               -project "${PROJECT_NAME}" \
               -scheme "${SCHEME_NAME}" \
               -configuration Release \
-              -destination "${DESTINATION_GENERIC_DEVICE}" \
+              -sdk iphoneos \
+              -arch arm64 \
               -archivePath "build/VYNEX.xcarchive" \
-              CODE_SIGN_IDENTITY="" \
+              -clonedSourcePackagesDirPath SourcePackages \
+              COMPILER_INDEX_STORE_ENABLE=NO \
+              DEBUG_INFORMATION_FORMAT=dwarf \
+              ONLY_ACTIVE_ARCH=YES \
+              AD_HOC_CODE_SIGNING_ALLOWED=YES \
               CODE_SIGNING_REQUIRED=NO \
-              CODE_SIGNING_ALLOWED=NO \
-              | tee BuildLog_Archive_Release.log
+              CODE_SIGN_IDENTITY="" \
+              -quiet | tee BuildLog_Archive_Release.log
           fi
 
-      - name: 11. Package archive and unsigned IPA for artifact upload
+      - name: 4. Package and ad-hoc sign sideload-ready IPAs
         id: package_artifacts
         if: steps.archive_export.outcome == 'success'
         run: |
-          if [ -d "build/VYNEX.xcarchive" ]; then
-            tar -czf "build/VYNEX.xcarchive.tar.gz" -C build "VYNEX.xcarchive"
+          set -euo pipefail
+          APP_SRC="build/VYNEX.xcarchive/Products/Applications/VYNEX.app"
+          if [ ! -d "$APP_SRC" ]; then
+            echo "::error::Archived VYNEX.app not found at $APP_SRC"
+            exit 1
           fi
 
-          if [ "${{ steps.archive_export.outputs.ipa_exported }}" != "true" ] && [ -d "build/VYNEX.xcarchive/Products/Applications/VYNEX.app" ]; then
-            rm -rf build/unsigned_ipa build/VYNEX-unsigned.ipa
-            mkdir -p build/unsigned_ipa/Payload
-            cp -a "build/VYNEX.xcarchive/Products/Applications/VYNEX.app" "build/unsigned_ipa/Payload/VYNEX.app"
-            (cd build/unsigned_ipa && zip -r -y "../VYNEX-unsigned.ipa" Payload -x "._*" -x ".DS_Store" -x "__MACOSX")
-            rm -rf build/unsigned_ipa
-            ls -lh build/VYNEX-unsigned.ipa
-            echo "unsigned_ipa_packaged=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "unsigned_ipa_packaged=false" >> "$GITHUB_OUTPUT"
+          rm -rf build/stage_full build/stage_noext build/VYNEX-unsigned.ipa build/VYNEX-NoExtensions.ipa
+          mkdir -p build/stage_full/Payload
+          cp -a "$APP_SRC" build/stage_full/Payload/VYNEX.app
+
+          # Remove standalone-incompatible SideStoreSupport.framework (matches upstream build_github.sh)
+          rm -rf build/stage_full/Payload/VYNEX.app/Frameworks/SideStoreSupport.framework
+
+          # Generate clean XML entitlements for ad-hoc signing (validated with plutil)
+          MAIN_ENT="$RUNNER_TEMP/main_entitlements.plist"
+          sed -e 's/\$(DEVELOPMENT_TEAM)/AAAAA11111/g' \
+              -e 's/\$(AppIdentifierPrefix)/AAAAA11111./g' \
+              -e 's/\$(PRODUCT_BUNDLE_IDENTIFIER)/com.vynex.app/g' \
+              -e 's/\$(APP_GROUP_SIDESTORE)/group.com.SideStore.SideStore/g' \
+              -e 's/\$(APP_GROUP_ALTSTORE)/group.com.rileytestut.AltStore/g' \
+              entitlements.xml > "$MAIN_ENT"
+          plutil -lint "$MAIN_ENT"
+
+          # Ensure every loose dylib and framework inside Frameworks/ has a clean ad-hoc LC_CODE_SIGNATURE
+          for item in build/stage_full/Payload/VYNEX.app/Frameworks/*; do
+            [ -e "$item" ] || continue
+            codesign --force --sign - --timestamp=none "$item"
+          done
+
+          # Ensure every PlugIn appex has a clean ad-hoc signature with its entitlements
+          if [ -d "build/stage_full/Payload/VYNEX.app/PlugIns" ]; then
+            for appex in build/stage_full/Payload/VYNEX.app/PlugIns/*.appex; do
+              [ -d "$appex" ] || continue
+              EXT_NAME="$(basename "$appex" .appex)"
+              APPEX_ENT="$RUNNER_TEMP/${EXT_NAME}.ent.plist"
+              if [ -f "${EXT_NAME}/${EXT_NAME}.entitlements" ]; then
+                sed -e 's/\$(DEVELOPMENT_TEAM)/AAAAA11111/g' \
+                    -e 's/\$(AppIdentifierPrefix)/AAAAA11111./g' \
+                    -e 's/\$(PRODUCT_BUNDLE_IDENTIFIER)/com.vynex.app.'"${EXT_NAME}"'/g' \
+                    -e 's/\$(APP_GROUP_SIDESTORE)/group.com.SideStore.SideStore/g' \
+                    -e 's/\$(APP_GROUP_ALTSTORE)/group.com.rileytestut.AltStore/g' \
+                    "${EXT_NAME}/${EXT_NAME}.entitlements" > "$APPEX_ENT"
+                plutil -lint "$APPEX_ENT"
+                codesign --force --sign - --timestamp=none --entitlements "$APPEX_ENT" "$appex"
+              else
+                codesign --force --sign - --timestamp=none "$appex"
+              fi
+            done
           fi
 
-      - name: 12. Upload build logs and archive
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: vynex-ios-build-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ProjectSchemes.log
-            BuildLog_*.log
-            build/VYNEX.xcarchive.tar.gz
-            build/VYNEX.ipa
-            build/VYNEX-unsigned.ipa
-          if-no-files-found: warn
-          retention-days: 30
+          # Re-sign main app bundle so CodeResources seal matches removed SideStoreSupport & re-signed frameworks
+          codesign --force --sign - --timestamp=none --entitlements "$MAIN_ENT" "build/stage_full/Payload/VYNEX.app"
+          codesign -dv --verbose=2 "build/stage_full/Payload/VYNEX.app"
 
-      - name: 13. Upload standalone VYNEX-unsigned.ipa (for sideloading)
+          (cd build/stage_full && zip -qry "../VYNEX-unsigned.ipa" Payload -x "._*" -x ".DS_Store" -x "__MACOSX")
+
+          # Also package VYNEX-NoExtensions.ipa for single-App-ID certificates (ESign / KSign / Feather / Scarlet)
+          mkdir -p build/stage_noext/Payload
+          cp -a build/stage_full/Payload/VYNEX.app build/stage_noext/Payload/VYNEX.app
+          rm -rf build/stage_noext/Payload/VYNEX.app/PlugIns
+          codesign --force --sign - --timestamp=none --entitlements "$MAIN_ENT" "build/stage_noext/Payload/VYNEX.app"
+          (cd build/stage_noext && zip -qry "../VYNEX-NoExtensions.ipa" Payload -x "._*" -x ".DS_Store" -x "__MACOSX")
+
+          rm -rf build/stage_full build/stage_noext
+          ls -lh build/VYNEX-unsigned.ipa build/VYNEX-NoExtensions.ipa
+          echo "unsigned_ipa_packaged=true" >> "$GITHUB_OUTPUT"
+
+      - name: 5. Upload VYNEX IPA artifacts
         uses: actions/upload-artifact@v4
         if: steps.package_artifacts.outputs.unsigned_ipa_packaged == 'true'
         with:
-          name: VYNEX-unsigned-ipa-${{ github.run_id }}-${{ github.run_attempt }}
-          path: build/VYNEX-unsigned.ipa
+          name: VYNEX-IPA-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/VYNEX-unsigned.ipa
+            build/VYNEX-NoExtensions.ipa
+            build/VYNEX.ipa
           if-no-files-found: error
           retention-days: 30
 
-      - name: 13b. Publish GitHub Release with VYNEX-unsigned.ipa (tag pushes)
+      - name: 6. Upload build logs on failure
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: vynex-build-logs-${{ github.run_id }}
+          path: BuildLog_*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: 7. Publish GitHub Release with IPAs (tag pushes)
         if: startsWith(github.ref, 'refs/tags/v') && steps.package_artifacts.outputs.unsigned_ipa_packaged == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" build/VYNEX-unsigned.ipa --clobber
+            gh release upload "$TAG" build/VYNEX-unsigned.ipa build/VYNEX-NoExtensions.ipa --clobber
           else
-            gh release create "$TAG" build/VYNEX-unsigned.ipa \
+            gh release create "$TAG" build/VYNEX-unsigned.ipa build/VYNEX-NoExtensions.ipa \
               --title "VYNEX $TAG" \
-              --notes "Unsigned IPA built by GitHub Actions (run ${GITHUB_RUN_ID}). Re-sign with SideStore / AltStore / Sideloadly, or install via TrollStore.
+              --notes "Sideload-ready VYNEX IPAs built by GitHub Actions (run ${GITHUB_RUN_ID}).
 
-          - Device tab: back-of-device illustration for the current device only (Front/Back toggle)
-          - RAM usage bar in Memory Dashboard
-          - Credit: This project is inspired by and built on the core source of LiveContainer."
+          ### Which IPA should I use?
+          - **\`VYNEX-unsigned.ipa\`**: Full build with extensions (\`LiveProcess\`, \`ShareExtension\`, \`LaunchAppExtension\`). Recommended for **SideStore**, **AltStore**, **Sideloadly**, and **TrollStore**.
+          - **\`VYNEX-NoExtensions.ipa\`**: Streamlined build without app extensions. Recommended for **ESign**, **Feather**, **KSign**, **GBox**, or **Scarlet** when using certificates/profiles that do not support App Extensions."
           fi
 
-      - name: 14. Generate build summary
+      - name: 8. Generate build summary
         if: always()
         run: |
           {
-            echo "## VYNEX iOS Build Summary (Debug + Release)"
+            echo "## VYNEX Fast iOS Build Summary"
             echo ""
             echo "| Stage | Outcome |"
             echo "|-------|---------|"
-            echo "| Project & Scheme Validation | ${{ steps.validate.outcome }} |"
-            echo "| Debug — iOS Simulator (arm64) | ${{ steps.debug_simulator.outcome }} |"
-            echo "| Debug — Generic iOS Device (Unsigned) | ${{ steps.debug_device.outcome }} |"
-            echo "| Release — iOS Simulator (arm64) | ${{ steps.release_simulator.outcome }} |"
-            echo "| Release — Generic iOS Device (Unsigned) | ${{ steps.release_device.outcome }} |"
-            echo "| Release — Archive / Export | ${{ steps.archive_export.outcome }} |"
-            echo "| Package Archive / Unsigned IPA | ${{ steps.package_artifacts.outcome }} |"
+            echo "| Release — Archive (arm64) | ${{ steps.archive_export.outcome }} |"
+            echo "| Package & Ad-Hoc Sign IPAs | ${{ steps.package_artifacts.outcome }} |"
             echo ""
-            echo "- **Signing mode:** ${{ steps.archive_export.outputs.signing_mode || 'unsigned' }}"
-            echo "- **Signed IPA exported:** ${{ steps.archive_export.outputs.ipa_exported || 'false' }}"
-            echo "- **Unsigned IPA packaged (sideload-ready after signing):** ${{ steps.package_artifacts.outputs.unsigned_ipa_packaged || 'false' }}"
-            echo "- **Full Build Artifact:** \`vynex-ios-build-${{ github.run_id }}-${{ github.run_attempt }}\`"
-            if [ "${{ steps.package_artifacts.outputs.unsigned_ipa_packaged }}" = "true" ]; then
-              echo "- **Standalone Unsigned IPA Artifact:** \`VYNEX-unsigned-ipa-${{ github.run_id }}-${{ github.run_attempt }}\` (\`VYNEX-unsigned.ipa\`)"
-            fi
-            echo ""
-            echo "> **Notice:** \`VYNEX-unsigned.ipa\` is **unsigned** and must be re-signed with a sideloader (e.g. SideStore, AltStore, Sideloadly) or installed on a compatible environment before running on a physical iOS device."
+            echo "- **Signing mode:** ${{ steps.archive_export.outputs.signing_mode || 'adhoc' }}"
+            echo "- **Artifact:** \`VYNEX-IPA-${{ github.run_id }}-${{ github.run_attempt }}\` (\`VYNEX-unsigned.ipa\` & \`VYNEX-NoExtensions.ipa\`)"
           } >> "$GITHUB_STEP_SUMMARY"

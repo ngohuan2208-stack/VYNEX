@@ -35,6 +35,14 @@ int LiveContainerMainC(int argc, char *argv[], char *envp[]) {
     
 loadlc:
     lcShared = dlopen("@executable_path/Frameworks/VYNEXShared.framework/VYNEXShared", RTLD_LAZY|RTLD_GLOBAL);
+    if (!lcShared) {
+        fprintf(stderr, "[VYNEX] dlopen VYNEXShared failed: %s\n", dlerror());
+        return 1;
+    }
     lcMain = dlsym(lcShared, "LiveContainerMain");
+    if (!lcMain) {
+        fprintf(stderr, "[VYNEX] dlsym LiveContainerMain failed: %s\n", dlerror());
+        return 1;
+    }
     __attribute__((musttail)) return lcMain(argc, argv, envp);
 }

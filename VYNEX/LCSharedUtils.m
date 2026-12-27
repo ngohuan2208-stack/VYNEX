@@ -19,16 +19,26 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
     dispatch_once(&onceToken, ^{
 #if !TARGET_OS_SIMULATOR
         void* taskSelf = SecTaskCreateFromSelf(NULL);
-        CFErrorRef error = NULL;
-        CFTypeRef cfans = SecTaskCopyValueForEntitlement(taskSelf, CFSTR("com.apple.developer.team-identifier"), &error);
-        if(cfans && CFGetTypeID(cfans) == CFStringGetTypeID()) {
-            ans = (__bridge NSString*)cfans;
+        if (taskSelf) {
+            CFErrorRef error = NULL;
+            CFTypeRef cfans = SecTaskCopyValueForEntitlement(taskSelf, CFSTR("com.apple.developer.team-identifier"), &error);
+            if (cfans) {
+                if (CFGetTypeID(cfans) == CFStringGetTypeID()) {
+                    NSString *str = [(__bridge NSString *)cfans copy];
+                    if (str.length > 0 && ![str isEqualToString:@"AAAAA11111"]) {
+                        ans = str;
+                    }
+                }
+                CFRelease(cfans);
+            }
+            if (error) {
+                CFRelease(error);
+            }
+            CFRelease(taskSelf);
         }
-        CFRelease(taskSelf);
 #endif
         if(!ans) {
-            // the above seems not to work if the device is jailbroken by Palera1n, so we use the public api one as backup
-            // https://stackoverflow.com/a/11841898
+            // Fallback via public Keychain API when SecTask entitlement is unavailable (e.g. Palera1n / ad-hoc / sideloaded certs)
             NSString *tempAccountName = @"bundleSeedID";
             NSDictionary *query = @{
                 (__bridge NSString *)kSecClass : (__bridge NSString *)kSecClassGenericPassword,
@@ -40,13 +50,19 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
             OSStatus status = SecItemCopyMatching((__bridge CFDictionaryRef)query, (CFTypeRef *)&result);
             if (status == errSecItemNotFound)
                 status = SecItemAdd((__bridge CFDictionaryRef)query, (CFTypeRef *)&result);
-            if (status == errSecSuccess) {
-                status = SecItemDelete((__bridge CFDictionaryRef)query); // remove temp item
+            if (status == errSecSuccess && result) {
+                SecItemDelete((__bridge CFDictionaryRef)query);
                 NSDictionary *dict = (__bridge_transfer NSDictionary *)result;
                 NSString *accessGroup = dict[(__bridge NSString *)kSecAttrAccessGroup];
-                NSArray *components = [accessGroup componentsSeparatedByString:@"."];
-                NSString *bundleSeedID = [[components objectEnumerator] nextObject];
-                ans = bundleSeedID;
+                if ([accessGroup isKindOfClass:NSString.class] && accessGroup.length > 0) {
+                    NSArray *components = [accessGroup componentsSeparatedByString:@"."];
+                    NSString *bundleSeedID = components.firstObject;
+                    if (bundleSeedID.length > 0) {
+                        ans = bundleSeedID;
+                    }
+                }
+            } else if (result) {
+                CFRelease(result);
             }
         }
     });
@@ -57,12 +73,17 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
     static dispatch_once_t once;
     static NSString *appGroupID = @"Unknown";
     dispatch_once(&once, ^{
-        NSArray* possibleAppGroups = @[
-            [@"group.com.SideStore.SideStore" stringByAppendingPathExtension:[self teamIdentifier]],
-            [@"group.com.rileytestut.AltStore" stringByAppendingPathExtension:[self teamIdentifier]]
-        ];
+        NSMutableArray<NSString *> *possibleAppGroups = [NSMutableArray array];
+        NSString *teamId = [self teamIdentifier];
+        if (teamId.length > 0) {
+            [possibleAppGroups addObject:[@"group.com.SideStore.SideStore" stringByAppendingPathExtension:teamId]];
+            [possibleAppGroups addObject:[@"group.com.rileytestut.AltStore" stringByAppendingPathExtension:teamId]];
+        }
+        [possibleAppGroups addObject:@"group.com.vynex.app"];
+        [possibleAppGroups addObject:@"group.com.SideStore.SideStore"];
+        [possibleAppGroups addObject:@"group.com.rileytestut.AltStore"];
         
-        // we prefer app groups with "Apps" in it, which indicate this app group is actually used by the store.
+        // Prefer app groups with "Apps" in it, which indicates this app group is actively used by SideStore/AltStore.
         for (NSString *group in possibleAppGroups) {
             NSURL *path = [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:group];
             if(!path) {
@@ -70,13 +91,12 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
             }
             NSURL *bundlePath = [path URLByAppendingPathComponent:@"Apps"];
             if ([NSFileManager.defaultManager fileExistsAtPath:bundlePath.path]) {
-                // This will fail if VyNEX is installed in both stores, but it should never be the case
                 appGroupID = group;
                 return;
             }
         }
         
-        // if no "Apps" is found, we choose a valid group
+        // Otherwise choose the first accessible app group container.
         for (NSString *group in possibleAppGroups) {
             NSURL *path = [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:group];
             if(!path) {
@@ -86,25 +106,37 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
             return;
         }
         
-        // if no possibleAppGroup is found, we detect app group from entitlement file
-        // Cache app group after importing cert so we don't have to analyze executable every launch
+        // Check cached app group from UserDefaults
         NSString *cached = [lcUserDefaults objectForKey:@"LCAppGroupID"];
-        if (cached && [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:cached]) {
+        if ([cached isKindOfClass:NSString.class] && cached.length > 0 &&
+            [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:cached]) {
             appGroupID = cached;
             return;
         }
-        CFErrorRef error = NULL;
+#if !TARGET_OS_SIMULATOR
         void* taskSelf = SecTaskCreateFromSelf(NULL);
-        CFTypeRef value = SecTaskCopyValueForEntitlement(taskSelf, CFSTR("com.apple.security.application-groups"), &error);
-        CFRelease(taskSelf);
-        
-        if(!value) {
-            return;
+        if (taskSelf) {
+            CFErrorRef error = NULL;
+            CFTypeRef value = SecTaskCopyValueForEntitlement(taskSelf, CFSTR("com.apple.security.application-groups"), &error);
+            CFRelease(taskSelf);
+            if (error) {
+                CFRelease(error);
+            }
+            if (value) {
+                if (CFGetTypeID(value) == CFArrayGetTypeID()) {
+                    NSArray *appGroups = (__bridge NSArray *)value;
+                    for (id item in appGroups) {
+                        if ([item isKindOfClass:NSString.class] && [(NSString *)item length] > 0 &&
+                            [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:item]) {
+                            appGroupID = [(NSString *)item copy];
+                            break;
+                        }
+                    }
+                }
+                CFRelease(value);
+            }
         }
-        NSArray* appGroups = (__bridge NSArray *)value;
-        if(appGroups.count > 0) {
-            appGroupID = [appGroups firstObject];
-        }
+#endif
     });
     return appGroupID;
 }
@@ -113,7 +145,10 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
     static NSURL *appGroupPath = nil;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        appGroupPath = [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:[LCSharedUtils appGroupID]];
+        NSString *groupID = [LCSharedUtils appGroupID];
+        if (groupID.length > 0 && ![groupID isEqualToString:@"Unknown"]) {
+            appGroupPath = [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:groupID];
+        }
     });
     return appGroupPath;
 }
@@ -221,7 +256,13 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
 }
 
 + (BOOL)isLCSchemeInUse:(NSString*)lc {
+    if (!lc || lc.length == 0) {
+        return NO;
+    }
     NSURL* infoPath = [self containerLockPath];
+    if (!infoPath) {
+        return NO;
+    }
     NSMutableDictionary *info = [NSMutableDictionary dictionaryWithContentsOfFile:infoPath.path];
     if (!info) {
         return NO;
@@ -243,7 +284,13 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
 }
 
 + (NSString*)getContainerUsingLCSchemeWithFolderName:(NSString*)folderName {
+    if (!folderName || folderName.length == 0) {
+        return nil;
+    }
     NSURL* infoPath = [self containerLockPath];
+    if (!infoPath) {
+        return nil;
+    }
     NSMutableDictionary *info = [NSMutableDictionary dictionaryWithContentsOfFile:infoPath.path];
     if (!info) {
         return nil;
@@ -265,7 +312,13 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
 
 // lc can be something like vynex or vynex2.liveprocess, such that one LC can jump to another LC hosting the multitask app when user presses run while it's running
 + (void)setContainerUsingByLC:(NSString*)lc folderName:(NSString*)folderName auditToken:(uint64_t)val57 {
+    if (!lc || !folderName) {
+        return;
+    }
     NSURL* infoPath = [self containerLockPath];
+    if (!infoPath) {
+        return;
+    }
     
     NSMutableDictionary *info = [NSMutableDictionary dictionaryWithContentsOfFile:infoPath.path];
     if (!info) {

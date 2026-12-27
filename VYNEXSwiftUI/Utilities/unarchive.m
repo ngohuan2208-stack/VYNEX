@@ -44,7 +44,7 @@ int extract(NSString* fileToExtract, NSString* extractionPath, NSProgress* progr
     a = archive_read_new();
     archive_read_support_format_all(a);
     archive_read_support_filter_all(a);
-    if ((r = archive_read_open_filename(a, fileToExtract.fileSystemRepresentation, 10240))) {
+    if ((r = archive_read_open_filename(a, fileToExtract.fileSystemRepresentation, 131072))) {
         archive_read_free(a);
         return 1;
     }
@@ -65,7 +65,7 @@ int extract(NSString* fileToExtract, NSString* extractionPath, NSProgress* progr
     a = archive_read_new();
     archive_read_support_format_all(a);
     archive_read_support_filter_all(a);
-    if ((r = archive_read_open_filename(a, fileToExtract.fileSystemRepresentation, 10240))) {
+    if ((r = archive_read_open_filename(a, fileToExtract.fileSystemRepresentation, 131072))) {
         archive_read_free(a);
         return 1;
     }
@@ -81,9 +81,15 @@ int extract(NSString* fileToExtract, NSString* extractionPath, NSProgress* progr
         if (r < ARCHIVE_WARN)
             break;
         
-        NSString* currentFile = [NSString stringWithUTF8String:archive_entry_pathname(entry)];
+        const char *rawPath = archive_entry_pathname(entry);
+        if (!rawPath) {
+            continue;
+        }
+        NSString* currentFile = [NSString stringWithUTF8String:rawPath];
+        if (!currentFile) {
+            continue;
+        }
         NSString* fullOutputPath = [extractionPath stringByAppendingPathComponent:currentFile];
-        //printf("extracting %@ to %@\n", currentFile, fullOutputPath);
         archive_entry_set_pathname(entry, fullOutputPath.fileSystemRepresentation);
         
         r = archive_write_header(ext, entry);

@@ -40,7 +40,13 @@ bool sideStoreExist = false;
 }
 + (instancetype)lcSharedDefaults {
     if(!lcSharedDefaults) {
-        lcSharedDefaults = [[NSUserDefaults alloc] initWithSuiteName: [LCSharedUtils appGroupID]];
+        NSString *groupID = [LCSharedUtils appGroupID];
+        if (groupID.length > 0 && ![groupID isEqualToString:@"Unknown"]) {
+            lcSharedDefaults = [[NSUserDefaults alloc] initWithSuiteName:groupID];
+        }
+        if (!lcSharedDefaults) {
+            lcSharedDefaults = NSUserDefaults.standardUserDefaults;
+        }
     }
     return lcSharedDefaults;
 }
@@ -750,11 +756,31 @@ int LiveContainerMain(int argc, char *argv[]) {
     lcMainBundle = [NSBundle mainBundle];
     lcUserDefaults = NSUserDefaults.standardUserDefaults;
     
-    lcSharedDefaults = [[NSUserDefaults alloc] initWithSuiteName: [LCSharedUtils appGroupID]];
-    lcAppUrlScheme = NSBundle.mainBundle.infoDictionary[@"CFBundleURLTypes"][0][@"CFBundleURLSchemes"][0];
-    lcAppGroupPath = [[NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:[NSClassFromString(@"LCSharedUtils") appGroupID]] path];
+    NSString *resolvedGroupID = [LCSharedUtils appGroupID];
+    if (resolvedGroupID.length > 0 && ![resolvedGroupID isEqualToString:@"Unknown"]) {
+        lcSharedDefaults = [[NSUserDefaults alloc] initWithSuiteName:resolvedGroupID];
+        lcAppGroupPath = [[NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:resolvedGroupID] path];
+    }
+    if (!lcSharedDefaults) {
+        lcSharedDefaults = lcUserDefaults;
+    }
+
+    lcAppUrlScheme = @"vynex";
+    NSArray *urlTypes = NSBundle.mainBundle.infoDictionary[@"CFBundleURLTypes"];
+    if ([urlTypes isKindOfClass:NSArray.class] && urlTypes.count > 0) {
+        NSDictionary *firstType = urlTypes.firstObject;
+        if ([firstType isKindOfClass:NSDictionary.class]) {
+            NSArray *schemes = firstType[@"CFBundleURLSchemes"];
+            if ([schemes isKindOfClass:NSArray.class] && schemes.count > 0 && [schemes.firstObject isKindOfClass:NSString.class]) {
+                lcAppUrlScheme = schemes.firstObject;
+            }
+        }
+    }
     isLiveProcess = [lcAppUrlScheme isEqualToString:@"liveprocess"];
-    setenv("LC_HOME_PATH", getenv("HOME"), 0);
+    const char *homeEnv = getenv("HOME");
+    if (homeEnv) {
+        setenv("LC_HOME_PATH", homeEnv, 0);
+    }
 
     NSString *selectedApp = [lcUserDefaults stringForKey:@"selected"];
     NSString *selectedContainer = [lcUserDefaults stringForKey:@"selectedContainer"];
@@ -770,6 +796,7 @@ int LiveContainerMain(int argc, char *argv[]) {
         NSString* selectedAppFromLaunchExtension = [lcSharedDefaults stringForKey:@"LCLaunchExtensionBundleID"];
         if(!selectedAppFromLaunchExtension) break;
         NSDate* launchDate = [lcSharedDefaults objectForKey:@"LCLaunchExtensionLaunchDate"];
+        if (![launchDate isKindOfClass:NSDate.class]) break;
         NSTimeInterval secondsSinceDate = [launchDate timeIntervalSinceNow];
         if (secondsSinceDate >= 0 || secondsSinceDate < -3.0) break;
         
@@ -794,23 +821,26 @@ int LiveContainerMain(int argc, char *argv[]) {
     
     if(lastLaunchDataUUID) {
         NSString* lastLaunchType = [lcUserDefaults objectForKey:@"lastLaunchType"];
-        NSString* preferencesTo;
-        if([lastLaunchType isEqualToString:@"Shared"]) {
+        NSString* preferencesTo = nil;
+        if([lastLaunchType isEqualToString:@"Shared"] && LCSharedUtils.appGroupPath.path) {
             preferencesTo = [LCSharedUtils.appGroupPath.path stringByAppendingPathComponent:[NSString stringWithFormat:@"VYNEX/Data/Application/%@/Library/Preferences", lastLaunchDataUUID]];
-        } else {
+        } else if (getenv("LC_HOME_PATH")) {
             NSString *docPath = [NSString stringWithFormat:@"%s/Documents", getenv("LC_HOME_PATH")];
             preferencesTo = [docPath stringByAppendingPathComponent:[NSString stringWithFormat:@"Data/Application/%@/Library/Preferences", lastLaunchDataUUID]];
         }
-        // recover preferences
-        // this is not needed anymore, it's here for backward competability
-        [LCSharedUtils dumpPreferenceToPath:preferencesTo dataUUID:lastLaunchDataUUID];
+        if (preferencesTo) {
+            [LCSharedUtils dumpPreferenceToPath:preferencesTo dataUUID:lastLaunchDataUUID];
+        }
         if(!isLiveProcess) {
             [lcUserDefaults removeObjectForKey:@"lastLaunchDataUUID"];
             [lcUserDefaults removeObjectForKey:@"lastLaunchType"];
         }
     }
     // in case some weird apps remove the tmp folder
-    [NSFileManager.defaultManager createDirectoryAtPath:@(getenv("TMPDIR")) withIntermediateDirectories:YES attributes:nil error:nil];
+    NSString *tmpDirPath = NSTemporaryDirectory();
+    if (tmpDirPath.length > 0) {
+        [NSFileManager.defaultManager createDirectoryAtPath:tmpDirPath withIntermediateDirectories:YES attributes:nil error:nil];
+    }
     
     if([selectedApp isEqualToString:@"ui"]) {
         selectedApp = nil;
@@ -835,7 +865,7 @@ int LiveContainerMain(int argc, char *argv[]) {
     if(selectedApp && !isSideStore && !selectedContainer) {
         selectedContainer = [LCSharedUtils findDefaultContainerWithBundleId:selectedApp];
     }
-    NSString* runningLC = [LCSharedUtils getContainerUsingLCSchemeWithFolderName:selectedContainer];
+    NSString* runningLC = selectedContainer ? [LCSharedUtils getContainerUsingLCSchemeWithFolderName:selectedContainer] : nil;
     // if another instance is running, we just switch to that one, these should be called after uiapplication initialized
     // however if the running lc is liveprocess and current lc is vynex1 we just continue
     if(selectedApp && runningLC) {
@@ -850,7 +880,6 @@ int LiveContainerMain(int argc, char *argv[]) {
         selectedApp = nil;
         dispatch_time_t delay = dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC));
         dispatch_after(delay, dispatch_get_main_queue(), ^{
-            // Base64 encode the data
             NSString* urlStr;
             if(selectedContainer) {
                 urlStr = [NSString stringWithFormat:@"%@://vynex-launch?bundle-name=%@&container-folder-name=%@", runningLC, selectedAppBackUp, selectedContainer];
@@ -859,23 +888,20 @@ int LiveContainerMain(int argc, char *argv[]) {
             }
             
             NSURL* url = [NSURL URLWithString:urlStr];
-            if([[NSClassFromString(@"UIApplication") sharedApplication] canOpenURL:url]){
+            if(url && [[NSClassFromString(@"UIApplication") sharedApplication] canOpenURL:url]){
                 [[NSClassFromString(@"UIApplication") sharedApplication] openURL:url options:@{} completionHandler:nil];
                 
                 NSString *launchUrl = [lcUserDefaults stringForKey:@"launchAppUrlScheme"];
-                // also pass url scheme to another lc
                 if(launchUrl) {
                     [lcUserDefaults removeObjectForKey:@"launchAppUrlScheme"];
-
-                    // Base64 encode the data
                     NSData *data = [launchUrl dataUsingEncoding:NSUTF8StringEncoding];
                     NSString *encodedUrl = [data base64EncodedStringWithOptions:0];
                     
                     NSString* finalUrl = [NSString stringWithFormat:@"%@://open-url?url=%@", runningLC, encodedUrl];
-                    NSURL* url = [NSURL URLWithString: finalUrl];
-                    
-                    [[NSClassFromString(@"UIApplication") sharedApplication] openURL:url options:@{} completionHandler:nil];
-
+                    NSURL* targetUrl = [NSURL URLWithString: finalUrl];
+                    if (targetUrl) {
+                        [[NSClassFromString(@"UIApplication") sharedApplication] openURL:targetUrl options:@{} completionHandler:nil];
+                    }
                 }
             }
         });
@@ -897,11 +923,9 @@ int LiveContainerMain(int argc, char *argv[]) {
                     [context cancelRequestWithError:[NSError errorWithDomain:@"LiveProcess" code:1 userInfo:@{NSLocalizedDescriptionKey: appError}]];
                     exit(1);
                 });
-                // spin and wait for iOS to terminate
                 CFRunLoopRun();
             } else {
                 [lcUserDefaults setObject:appError forKey:@"error"];
-                // potentially unrecovable state, exit now
                 return 1;
             }
         }
@@ -914,14 +938,13 @@ int LiveContainerMain(int argc, char *argv[]) {
     
     // put back cookies
     NSFileManager *fm = [NSFileManager defaultManager];
-    NSURL *libraryURL = [fm URLsForDirectory:NSLibraryDirectory inDomains:NSUserDomainMask].firstObject;;
+    NSURL *libraryURL = [fm URLsForDirectory:NSLibraryDirectory inDomains:NSUserDomainMask].firstObject;
     NSURL *cookies2URL = [libraryURL URLByAppendingPathComponent:@"Cookies2"];
     
     BOOL isDir = NO;
-    if ([fm fileExistsAtPath:cookies2URL.path isDirectory:&isDir] && isDir) {
+    if (cookies2URL && [fm fileExistsAtPath:cookies2URL.path isDirectory:&isDir] && isDir) {
         NSError *error = nil;
         NSURL *cookiesURL  = [libraryURL URLByAppendingPathComponent:@"Cookies"];
-        // Remove old Caches folder if exists
         if ([fm fileExistsAtPath:cookiesURL.path]) {
             if ([fm removeItemAtURL:cookiesURL error:&error]) {
                 [fm moveItemAtURL:cookies2URL toURL:cookiesURL error:&error];
@@ -932,22 +955,26 @@ int LiveContainerMain(int argc, char *argv[]) {
     }
     
     void *LiveContainerSwiftUIHandle = dlopen("@executable_path/Frameworks/VYNEXSwiftUI.framework/VYNEXSwiftUI", RTLD_LAZY);
-    NSCAssert(LiveContainerSwiftUIHandle, @"%s", dlerror());
+    if (!LiveContainerSwiftUIHandle) {
+        NSLog(@"[VYNEX] Failed to load VYNEXSwiftUI.framework: %s", dlerror());
+        return 1;
+    }
     
     if(sideStoreExist) {
-        void* sideStoreHandle = dlopen("@executable_path/Frameworks/SideStoreSupport.framework/SideStoreSupport", RTLD_LAZY);
+        dlopen("@executable_path/Frameworks/SideStoreSupport.framework/SideStoreSupport", RTLD_LAZY);
     }
 
     if ([lcUserDefaults boolForKey:@"LCLoadTweaksToSelf"]) {
         NSString *tweakFolder = nil;
-        if (isSharedBundle) {
-            NSURL *appGroupPath = [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:[LCSharedUtils appGroupID]];
-            tweakFolder = [appGroupPath.path stringByAppendingPathComponent:@"VYNEX/Tweaks"];
+        if (isSharedBundle && LCSharedUtils.appGroupPath.path) {
+            tweakFolder = [LCSharedUtils.appGroupPath.path stringByAppendingPathComponent:@"VYNEX/Tweaks"];
         } else {
             NSString *docPath = [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].lastObject.path;
             tweakFolder = [docPath stringByAppendingPathComponent:@"Tweaks"];
         }
-        setenv("LC_GLOBAL_TWEAKS_FOLDER", tweakFolder.UTF8String, 1);
+        if (tweakFolder) {
+            setenv("LC_GLOBAL_TWEAKS_FOLDER", tweakFolder.UTF8String, 1);
+        }
 #if TARGET_OS_MACCATALYST || TARGET_OS_SIMULATOR
         extern void DyldHookLoadableIntoProcess(void);
         DyldHookLoadableIntoProcess();
@@ -956,6 +983,10 @@ int LiveContainerMain(int argc, char *argv[]) {
     }
 
     int (*LiveContainerSwiftUIMain)(void) = dlsym(LiveContainerSwiftUIHandle, "main");
+    if (!LiveContainerSwiftUIMain) {
+        NSLog(@"[VYNEX] Failed to locate main symbol in VYNEXSwiftUI: %s", dlerror());
+        return 1;
+    }
     return LiveContainerSwiftUIMain();
 
 }

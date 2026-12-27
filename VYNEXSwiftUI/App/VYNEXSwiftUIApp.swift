@@ -25,7 +25,9 @@ struct VYNEXSwiftUIApp : SwiftUI.App {
                 if !appDir.hasSuffix(".app") {
                     continue
                 }
-                let newApp = LCAppInfo(bundlePath: "\(LCPath.bundlePath.path)/\(appDir)")!
+                guard let newApp = LCAppInfo(bundlePath: "\(LCPath.bundlePath.path)/\(appDir)") else {
+                    continue
+                }
                 newApp.relativeBundlePath = appDir
                 newApp.isShared = false
                 let model = LCAppModel(appInfo: newApp)
@@ -33,7 +35,9 @@ struct VYNEXSwiftUIApp : SwiftUI.App {
                     tempHiddenApps.append(model)
                 } else {
                     tempApps.append(model)
-                    tempURLSchemes?.formUnion(newApp.urlSchemes() as! [String])
+                    if let schemes = (newApp.urlSchemes() as? [Any])?.compactMap({ $0 as? String }) {
+                        tempURLSchemes?.formUnion(schemes)
+                    }
                 }
                 if newApp.is32bitEmulator {
                     tempArm32EmuApps.append(model)
@@ -46,7 +50,9 @@ struct VYNEXSwiftUIApp : SwiftUI.App {
                     if !appDir.hasSuffix(".app") {
                         continue
                     }
-                    let newApp = LCAppInfo(bundlePath: "\(LCPath.lcGroupBundlePath.path)/\(appDir)")!
+                    guard let newApp = LCAppInfo(bundlePath: "\(LCPath.lcGroupBundlePath.path)/\(appDir)") else {
+                        continue
+                    }
                     newApp.relativeBundlePath = appDir
                     newApp.isShared = true
                     let model = LCAppModel(appInfo: newApp)
@@ -54,7 +60,9 @@ struct VYNEXSwiftUIApp : SwiftUI.App {
                         tempHiddenApps.append(model)
                     } else {
                         tempApps.append(model)
-                        tempURLSchemes?.formUnion(newApp.urlSchemes() as! [String])
+                        if let schemes = (newApp.urlSchemes() as? [Any])?.compactMap({ $0 as? String }) {
+                            tempURLSchemes?.formUnion(schemes)
+                        }
                     }
                     if newApp.is32bitEmulator {
                         tempArm32EmuApps.append(model)
@@ -71,7 +79,7 @@ struct VYNEXSwiftUIApp : SwiftUI.App {
         if let tempURLSchemes {
             UserDefaults.lcShared().set(Array(tempURLSchemes), forKey: "LCGuestURLSchemes")
         }
-        Task {
+        Task.detached(priority: .utility) {
             await Self.initMiscellaneous()
         }
     }
@@ -107,8 +115,12 @@ struct VYNEXSwiftUIApp : SwiftUI.App {
             NSLog("[LC] error:\(error)")
         }
         
-        DataManager.shared.model.appDataFolderNames = tempAppDataFolderNames
-        DataManager.shared.model.tweakFolderNames = tempTweakFolderNames
+        let dataNames = tempAppDataFolderNames
+        let tweakNames = tempTweakFolderNames
+        await MainActor.run {
+            DataManager.shared.model.appDataFolderNames = dataNames
+            DataManager.shared.model.tweakFolderNames = tweakNames
+        }
     }
     
     var body: some Scene {

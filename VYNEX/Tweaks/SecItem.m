@@ -121,10 +121,14 @@ void SecItemGuestHooksInit(void)  {
     NSDictionary* infoDict = [NSUserDefaults guestContainerInfo];
     int keychainGroupId = [infoDict[@"keychainGroupId"] intValue];
     NSString* groupId = [LCSharedUtils teamIdentifier];
+    if (!groupId || groupId.length == 0) {
+        NSLog(@"[LC] teamIdentifier unavailable; skipping keychain access group hook");
+        return;
+    }
     if(keychainGroupId == 0) {
-        accessGroup = [NSString stringWithFormat:@"%@.com.kdt.vynex.shared", groupId];
+        accessGroup = [NSString stringWithFormat:@"%@.com.vynex.app.shared", groupId];
     } else {
-        accessGroup = [NSString stringWithFormat:@"%@.com.kdt.vynex.shared.%d", groupId, keychainGroupId];
+        accessGroup = [NSString stringWithFormat:@"%@.com.vynex.app.shared.%d", groupId, keychainGroupId];
     }
     
     // check if the keychain access group is available

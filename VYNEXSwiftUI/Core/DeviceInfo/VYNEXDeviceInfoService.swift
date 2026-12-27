@@ -126,6 +126,7 @@ final class VYNEXDeviceInfoService: ObservableObject {
     private var memoryPressureSource: DispatchSourceMemoryPressure?
     private var currentMemoryPressure: String = "Normal"
     private var refreshTask: Task<Void, Never>?
+    private var lastStorageRefreshDate: Date?
 
     private init() {
         let identity = Self.collectDeviceIdentity()
@@ -138,6 +139,24 @@ final class VYNEXDeviceInfoService: ObservableObject {
     deinit {
         memoryPressureSource?.cancel()
         refreshTask?.cancel()
+    }
+
+    /// Lightweight refresh used on view appearances: avoids cancelling an in-flight scan
+    /// or re-walking the sandbox filesystem if refreshed recently, while keeping RAM metrics live.
+    func refreshIfNeeded(maxAge: TimeInterval = 20) {
+        if isRefreshingStorage {
+            return
+        }
+        if let last = lastStorageRefreshDate,
+           storageSnapshot != nil,
+           Date().timeIntervalSince(last) < maxAge {
+            memorySnapshot = Self.collectMemorySnapshot(
+                pressureLabel: currentMemoryPressure,
+                availableStorageBytes: storageSnapshot?.availableBytes
+            )
+            return
+        }
+        refreshAll()
     }
 
     func refreshAll() {
@@ -155,6 +174,7 @@ final class VYNEXDeviceInfoService: ObservableObject {
 
             guard !Task.isCancelled else { return }
 
+            self.lastStorageRefreshDate = Date()
             self.storageSnapshot = storage
             self.memorySnapshot = Self.collectMemorySnapshot(
                 pressureLabel: pressure,
@@ -346,13 +366,37 @@ final class VYNEXDeviceInfoService: ObservableObject {
             usageFraction = nil
         }
 
-        let vynexSandboxBytes = VYNEXStorageCalculator.directorySize(at: homeURL)
-        var importedAppsBytes = VYNEXStorageCalculator.directorySize(at: LCPath.bundlePath)
-        if LCPath.lcGroupBundlePath != LCPath.bundlePath {
+        let appsPrefix = LCPath.bundlePath.standardizedFileURL.path + "/"
+        let libraryPrefix = homeURL.appendingPathComponent("Library", isDirectory: true).standardizedFileURL.path + "/"
+
+        var vynexSandboxBytes: Int64 = 0
+        var importedAppsBytes: Int64 = 0
+        var libraryBytes: Int64 = 0
+
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileSizeKey]
+        if let enumerator = FileManager.default.enumerator(
+            at: homeURL,
+            includingPropertiesForKeys: Array(keys),
+            options: [],
+            errorHandler: nil
+        ) {
+            for case let fileURL as URL in enumerator {
+                guard let values = try? fileURL.resourceValues(forKeys: keys),
+                      values.isRegularFile == true else { continue }
+                let size = Int64(values.totalFileAllocatedSize ?? values.fileSize ?? 0)
+                vynexSandboxBytes += size
+                let path = fileURL.standardizedFileURL.path
+                if path.hasPrefix(appsPrefix) {
+                    importedAppsBytes += size
+                } else if path.hasPrefix(libraryPrefix) {
+                    libraryBytes += size
+                }
+            }
+        }
+
+        if LCPath.lcGroupBundlePath.standardizedFileURL.path != LCPath.bundlePath.standardizedFileURL.path {
             importedAppsBytes += VYNEXStorageCalculator.directorySize(at: LCPath.lcGroupBundlePath)
         }
-        let libraryURL = homeURL.appendingPathComponent("Library", isDirectory: true)
-        let libraryBytes = VYNEXStorageCalculator.directorySize(at: libraryURL)
 
         return VYNEXStorageSnapshot(
             totalBytes: totalBytes,
@@ -444,7 +488,8 @@ final class VYNEXDeviceInfoService: ObservableObject {
         } else if !runtimeService.isJITLessConfigured && !VYNEXRuntimeService.isJITCurrentlyEnabled() {
             notes.append("Configure a JIT-Less certificate in Settings or attach a JIT enabler to launch guest apps.")
         }
-        if LCSharedUtils.appGroupID() == nil {
+        let groupID = LCSharedUtils.appGroupID()
+        if groupID == nil || groupID == "Unknown" {
             notes.append("Shared App Group container is not active; multi-instance sharing is disabled.")
         }
         if pressureLabel != "Normal" {

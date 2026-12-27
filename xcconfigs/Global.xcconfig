@@ -1,7 +1,10 @@
 //
 //  Global.xcconfig
-//  VyNEX
+//  VYNEX
 //
+
+DEVELOPMENT_TEAM[config=Debug] = AAAAA11111
+DEVELOPMENT_TEAM[config=Release] = AAAAA11111
 
 VYNEX_BUNDLE_IDENTIFIER = com.vynex.app
 APP_GROUP_VYNEX = group.com.vynex.app

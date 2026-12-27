@@ -158,9 +158,10 @@ extension String: @retroactive LocalizedError {
         
     private static var enBundle : Bundle? = {
         let language = "en"
-        let path = Bundle.main.path(forResource:language, ofType: "lproj")
-        let bundle = Bundle(path: path!)
-        return bundle
+        guard let path = Bundle.main.path(forResource: language, ofType: "lproj") else {
+            return nil
+        }
+        return Bundle(path: path)
     }()
     
     var loc: String {
@@ -186,12 +187,12 @@ extension String: @retroactive LocalizedError {
 }
 
 extension UTType {
-    static let ipa = UTType(filenameExtension: "ipa")!
-    static let tipa = UTType(filenameExtension: "tipa")!
-    static let dylib = UTType(filenameExtension: "dylib")!
-    static let deb = UTType(filenameExtension: "deb")!
-    static let lcFramework = UTType(filenameExtension: "framework", conformingTo: .package)!
-    static let p12 = UTType(filenameExtension: "p12")!
+    static let ipa = UTType(filenameExtension: "ipa") ?? .data
+    static let tipa = UTType(filenameExtension: "tipa") ?? .data
+    static let dylib = UTType(filenameExtension: "dylib") ?? .data
+    static let deb = UTType(filenameExtension: "deb") ?? .data
+    static let lcFramework = UTType(filenameExtension: "framework", conformingTo: .package) ?? .package
+    static let p12 = UTType(filenameExtension: "p12") ?? .pkcs12
 }
 
 extension Color {
@@ -199,15 +200,13 @@ extension Color {
         let color = Color(.systemBackground)
         let percentage = 0.5
         
-        // https://stackoverflow.com/a/78649412
-        let components1 = UIColor(self).cgColor.components!
+        var fgR: CGFloat = 0, fgG: CGFloat = 0, fgB: CGFloat = 0, fgA: CGFloat = 0
+        UIColor(self).getRed(&fgR, green: &fgG, blue: &fgB, alpha: &fgA)
         var bgR: CGFloat = 0, bgG: CGFloat = 0, bgB: CGFloat = 0, bgA: CGFloat = 0
         UIColor(color).getRed(&bgR, green: &bgG, blue: &bgB, alpha: &bgA)
-        var red = (1.0 - percentage) * components1[0] + percentage * bgR
-        var green = (1.0 - percentage) * components1[1] + percentage * bgG
-        var blue = (1.0 - percentage) * components1[2] + percentage * bgB
-        //var alpha = (1.0 - percentage) * components1[3] + percentage * bgA
-        //UIColor(mix(with: Color(.systemBackground), by: 0.5)).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        var red = (1.0 - percentage) * fgR + percentage * bgR
+        var green = (1.0 - percentage) * fgG + percentage * bgG
+        var blue = (1.0 - percentage) * fgB + percentage * bgB
         
         let brightness = (0.2126*red + 0.7152*green + 0.0722*blue);
         let brightnessOffset = brightness < 0.5 ? 0.4 : -0.4

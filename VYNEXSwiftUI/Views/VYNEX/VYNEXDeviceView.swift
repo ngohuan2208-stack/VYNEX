@@ -63,7 +63,7 @@ struct VYNEXDeviceView: View {
                 }
             }
             .onAppear {
-                deviceService.refreshAll()
+                deviceService.refreshIfNeeded()
             }
         }
         .navigationViewStyle(StackNavigationViewStyle())
