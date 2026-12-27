@@ -13,6 +13,10 @@ on:
       - vynex
   workflow_dispatch:
 
+concurrency:
+  group: vynex-ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   PROJECT_NAME: VYNEX.xcodeproj
   SCHEME_NAME: VYNEX
@@ -21,12 +25,8 @@ env:
 
 jobs:
   build:
-    name: iOS Build (${{ matrix.configuration }})
+    name: iOS Build (Debug + Release)
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        configuration: [ Debug, Release ]
 
     steps:
       - name: 1. Checkout VYNEX repository
@@ -54,52 +54,81 @@ jobs:
           xcodebuild -resolvePackageDependencies \
             -project "${PROJECT_NAME}" \
             -scheme "${SCHEME_NAME}" \
-            | tee "BuildLog_SPM_${{ matrix.configuration }}.log"
+            | tee BuildLog_SPM.log
 
       - name: 5. Validate project and schemes
         id: validate
         run: |
           echo "=== Project Listing ==="
-          xcodebuild -list -project "${PROJECT_NAME}" | tee "ProjectSchemes_${{ matrix.configuration }}.log"
-          if ! grep -Fq "${SCHEME_NAME}" "ProjectSchemes_${{ matrix.configuration }}.log"; then
+          xcodebuild -list -project "${PROJECT_NAME}" | tee ProjectSchemes.log
+          if ! grep -Fq "${SCHEME_NAME}" ProjectSchemes.log; then
             echo "::error::Scheme '${SCHEME_NAME}' not found in ${PROJECT_NAME}."
             exit 1
           fi
           echo "scheme_found=true" >> "$GITHUB_OUTPUT"
 
-      - name: 6. Build iOS Simulator (arm64)
-        id: build_simulator
+      - name: 6. Debug — Build iOS Simulator (arm64)
+        id: debug_simulator
         run: |
           set -o pipefail
           xcodebuild build \
             -project "${PROJECT_NAME}" \
             -scheme "${SCHEME_NAME}" \
-            -configuration "${{ matrix.configuration }}" \
+            -configuration Debug \
             -destination "${DESTINATION_SIMULATOR}" \
-            -derivedDataPath "DerivedData_Simulator_${{ matrix.configuration }}" \
+            -derivedDataPath DerivedData_Simulator \
             ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=YES \
             CODE_SIGNING_ALLOWED=NO \
-            | tee "BuildLog_Simulator_${{ matrix.configuration }}.log"
+            | tee BuildLog_Simulator_Debug.log
 
-      - name: 7. Build generic iOS device (unsigned)
-        id: build_device
+      - name: 7. Debug — Build generic iOS device (unsigned)
+        id: debug_device
         run: |
           set -o pipefail
           xcodebuild build \
             -project "${PROJECT_NAME}" \
             -scheme "${SCHEME_NAME}" \
-            -configuration "${{ matrix.configuration }}" \
+            -configuration Debug \
             -destination "${DESTINATION_GENERIC_DEVICE}" \
-            -derivedDataPath "DerivedData_Device_${{ matrix.configuration }}" \
+            -derivedDataPath DerivedData_Device \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
-            | tee "BuildLog_Device_${{ matrix.configuration }}.log"
+            | tee BuildLog_Device_Debug.log
 
-      - name: 8. Archive and export IPA (signed when credentials configured, unsigned archive otherwise)
+      - name: 8. Release — Build iOS Simulator (arm64)
+        id: release_simulator
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project "${PROJECT_NAME}" \
+            -scheme "${SCHEME_NAME}" \
+            -configuration Release \
+            -destination "${DESTINATION_SIMULATOR}" \
+            -derivedDataPath DerivedData_Simulator \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee BuildLog_Simulator_Release.log
+
+      - name: 9. Release — Build generic iOS device (unsigned)
+        id: release_device
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project "${PROJECT_NAME}" \
+            -scheme "${SCHEME_NAME}" \
+            -configuration Release \
+            -destination "${DESTINATION_GENERIC_DEVICE}" \
+            -derivedDataPath DerivedData_Device \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee BuildLog_Device_Release.log
+
+      - name: 10. Release — Archive and export IPA (signed when credentials configured, unsigned archive otherwise)
         id: archive_export
-        if: matrix.configuration == 'Release'
         env:
           IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
           IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
@@ -176,42 +205,44 @@ jobs:
               | tee BuildLog_Archive_Release.log
           fi
 
-      - name: 9. Package archive for artifact upload
-        if: matrix.configuration == 'Release' && steps.archive_export.outcome == 'success'
+      - name: 11. Package archive for artifact upload
+        if: steps.archive_export.outcome == 'success'
         run: |
           if [ -d "build/VYNEX.xcarchive" ]; then
             tar -czf "build/VYNEX.xcarchive.tar.gz" -C build "VYNEX.xcarchive"
           fi
 
-      - name: 10. Upload build artifacts
+      - name: 12. Upload build artifacts
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: vynex-${{ matrix.configuration }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: vynex-ios-build-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            ProjectSchemes_*.log
+            ProjectSchemes.log
             BuildLog_*.log
             build/VYNEX.xcarchive.tar.gz
             build/VYNEX.ipa
           if-no-files-found: warn
           retention-days: 30
 
-      - name: 11. Generate build summary
+      - name: 13. Generate build summary
         if: always()
         run: |
           {
-            echo "## VYNEX iOS Build Summary (${{ matrix.configuration }})"
+            echo "## VYNEX iOS Build Summary (Debug + Release)"
             echo ""
             echo "| Stage | Outcome |"
             echo "|-------|---------|"
             echo "| Project & Scheme Validation | ${{ steps.validate.outcome }} |"
-            echo "| iOS Simulator Build | ${{ steps.build_simulator.outcome }} |"
-            echo "| Generic iOS Device Build (Unsigned) | ${{ steps.build_device.outcome }} |"
-            echo "| Archive / Export (Release only) | ${{ steps.archive_export.outcome }} |"
+            echo "| Debug — iOS Simulator (arm64) | ${{ steps.debug_simulator.outcome }} |"
+            echo "| Debug — Generic iOS Device (Unsigned) | ${{ steps.debug_device.outcome }} |"
+            echo "| Release — iOS Simulator (arm64) | ${{ steps.release_simulator.outcome }} |"
+            echo "| Release — Generic iOS Device (Unsigned) | ${{ steps.release_device.outcome }} |"
+            echo "| Release — Archive / Export | ${{ steps.archive_export.outcome }} |"
             echo ""
-            echo "- **Signing mode:** ${{ steps.archive_export.outputs.signing_mode || 'unsigned (Debug build)' }}"
+            echo "- **Signing mode:** ${{ steps.archive_export.outputs.signing_mode || 'unsigned' }}"
             echo "- **Signed IPA exported:** ${{ steps.archive_export.outputs.ipa_exported || 'false' }}"
-            echo "- **Artifact:** \`vynex-${{ matrix.configuration }}-${{ github.run_id }}-${{ github.run_attempt }}\`"
+            echo "- **Artifact:** \`vynex-ios-build-${{ github.run_id }}-${{ github.run_attempt }}\`"
             echo ""
             echo "> Unsigned builds verify compilation and linking only; they are **not** ready-to-install signed IPAs."
           } >> "$GITHUB_STEP_SUMMARY"

@@ -9,20 +9,20 @@
 - `pull_request` targeting `main` or `vynex`
 - Manual `workflow_dispatch`
 
-## Matrix & Stages
-Runs on `macos-latest` across `[Debug, Release]`:
+## Single-Job Pipeline (Debug + Release)
+Runs both **Debug** and **Release** inside a single `macos-latest` job (avoiding duplicate macOS runner queue waits and redundant checkouts/SPM resolves):
 1. Checkout repository (`submodules: recursive`, `fetch-depth: 0`)
 2. Initialize required submodules (`litehook`)
 3. Inspect Xcode, Swift, and installed iOS SDKs
 4. Resolve Swift Package dependencies (`xcodebuild -resolvePackageDependencies`)
 5. Validate `VYNEX.xcodeproj` and scheme `VYNEX` (`xcodebuild -list`)
-6. Build iOS Simulator (`generic/platform=iOS Simulator`, `ARCHS=arm64`, `ONLY_ACTIVE_ARCH=YES`, `CODE_SIGNING_ALLOWED=NO`)
-7. Build Generic iOS Device (`generic/platform=iOS`, unsigned)
-8. Release Archive & Export:
+6. **Debug**: Build iOS Simulator (`arm64`) + Generic iOS Device (unsigned)
+7. **Release**: Build iOS Simulator (`arm64`) + Generic iOS Device (unsigned)
+8. **Release Archive & Export**:
    - **When signing secrets are present**: Imports `.p12` certificate into a temporary keychain, installs `.mobileprovision`, builds signed `VYNEX.xcarchive`, and exports `VYNEX.ipa` (if `IOS_EXPORT_OPTIONS` is provided), then deletes temporary credentials/keychain.
    - **When signing secrets are absent**: Builds unsigned `VYNEX.xcarchive` and clearly reports that unsigned artifacts are **not** ready-to-install IPAs.
-9. Packages `build/VYNEX.xcarchive.tar.gz` (Release)
-10. Uploads uniquely named artifact `vynex-<Configuration>-<run_id>-<run_attempt>` (retention: 30 days)
+9. Packages `build/VYNEX.xcarchive.tar.gz`
+10. Uploads a single uniquely named artifact `vynex-ios-build-<run_id>-<run_attempt>` (retention: 30 days)
 11. Writes a structured Markdown build summary to `$GITHUB_STEP_SUMMARY`
 
 ## Optional Signing Secrets
@@ -38,7 +38,7 @@ Secrets are injected strictly via step `env:` variables and are never printed to
 ## Downloading Artifacts
 1. Open the repository on GitHub → **Actions** tab.
 2. Select a completed **iOS Build — VYNEX** run.
-3. Scroll to the **Artifacts** section and download `vynex-Debug-<run_id>-<attempt>` or `vynex-Release-<run_id>-<attempt>`.
+3. Scroll to the **Artifacts** section and download `vynex-ios-build-<run_id>-<attempt>`.
 4. Or via GitHub CLI:
    ```bash
    gh run download <RUN_ID> -R <OWNER>/<REPO>
