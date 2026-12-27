@@ -249,8 +249,8 @@ struct VYNEXDeviceView: View {
                         }
 
                         Text(VYNEXL10n.t(
-                            "Note: iOS sandbox separates total physical RAM from this process's footprint; system-wide active/free RAM breakdown is not exposed via public APIs.",
-                            vi: "Lưu ý: Sandbox của iOS chỉ cho phép đọc tổng RAM vật lý và mức sử dụng của tiến trình VYNEX; RAM chi tiết toàn hệ thống không mở qua public API."
+                            "iOS reports total physical RAM and VYNEX process footprint.",
+                            vi: "iOS hiển thị tổng RAM vật lý và mức RAM tiến trình VYNEX."
                         ))
                         .font(VYNEXFont.caption2)
                         .foregroundColor(.vySecondaryText)
@@ -441,7 +441,8 @@ private struct VYDeviceVisualizationCard: View {
                                 : VYNEXL10n.t("Show Back", vi: "Mặt sau"),
                             systemImage: "iphone.gen3"
                         ) {
-                            withAnimation(.easeInOut(duration: 0.22)) {
+                            VYHaptics.light()
+                            withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
                                 showBack.toggle()
                             }
                         }
@@ -456,13 +457,7 @@ private struct VYDeviceVisualizationCard: View {
                     }
                     .padding(.top, 2)
 
-                    Text(VYNEXL10n.t(
-                        "Illustrative device model (not an Apple CAD asset).",
-                        vi: "Mô hình thiết bị minh họa (không phải tệp CAD của Apple)."
-                    ))
-                    .font(VYNEXFont.caption2)
-                    .foregroundColor(.vySecondaryText)
-                    .multilineTextAlignment(.center)
+
                 }
             }
             .frame(maxWidth: .infinity)

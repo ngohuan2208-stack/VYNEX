@@ -91,7 +91,7 @@ struct VYNEXImportView: View {
                     Text(VYNEXL10n.t("Import IPA Package", vi: "Nhập gói ứng dụng IPA"))
                         .font(VYNEXFont.title3)
                         .foregroundColor(.vyTextPrimary)
-                    Text(VYNEXL10n.t("Select a decrypted .ipa or .tipa archive from Files to validate its structure, inspect executable metadata, and install into an isolated VYNEX container.", vi: "Chọn tệp .ipa hoặc .tipa đã giải mã từ Tệp để kiểm tra cấu trúc, đọc metadata và cài vào container cô lập của VYNEX."))
+                    Text(VYNEXL10n.t("Select a decrypted .ipa or .tipa file to install.", vi: "Chọn tệp .ipa hoặc .tipa đã giải mã để cài đặt."))
                         .font(VYNEXFont.footnote)
                         .foregroundColor(.vySecondaryText)
                         .multilineTextAlignment(.center)
@@ -281,19 +281,13 @@ struct VYNEXImportView: View {
     // MARK: - Pipeline Checklist
 
     private var workflowChecklistCard: some View {
-        VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
-            VYSectionHeader(title: VYNEXL10n.t("Validation Pipeline", vi: "Quy trình kiểm định"))
-            VYCard {
-                VStack(alignment: .leading, spacing: 6) {
-                    pipelineStep(1, "Verify file type and ZIP/IPA archive header")
-                    pipelineStep(2, "Check real available device storage before unpacking")
-                    pipelineStep(3, "Extract Payload/*.app into isolated temporary staging")
-                    pipelineStep(4, "Parse Info.plist metadata and extract bundle icon")
-                    pipelineStep(5, "Inspect Mach-O CPU architectures and FairPlay status")
-                    pipelineStep(6, "Detect duplicates, install container, and save metadata")
-                }
-            }
+        HStack(spacing: VYNEXSpacing.sm) {
+            VYStatusBadge(text: "ZIP / IPA", systemImage: "doc.zipper", color: .vyPrimary)
+            VYStatusBadge(text: "Mach-O", systemImage: "cpu", color: .vySuccess)
+            VYStatusBadge(text: "Sandbox", systemImage: "lock.shield", color: .vySecondaryText)
         }
+        .frame(maxWidth: .infinity, alignment: .center)
+        .padding(.top, 4)
     }
 
     private func pipelineStep(_ number: Int, _ text: String) -> some View {

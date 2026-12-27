@@ -195,6 +195,12 @@ enum VYNEXIPAParser {
         try Task.checkCancellation()
 
         return try await Task.detached(priority: .userInitiated) {
+            let scopedAccess = ipaURL.startAccessingSecurityScopedResource()
+            defer {
+                if scopedAccess {
+                    ipaURL.stopAccessingSecurityScopedResource()
+                }
+            }
             let fm = FileManager.default
             guard fm.fileExists(atPath: ipaURL.path) else {
                 throw VYNEXImportError.fileNotFound
@@ -480,5 +486,39 @@ enum VYNEXIPAParser {
             throw VYNEXImportError.storageUnavailable
         }
         return free.int64Value
+    }
+
+    /// Removes orphaned VYNEX temporary staging folders and old backup ZIPs from tmp/.
+    @discardableResult
+    static func purgeStaleTemporaryFiles(olderThan age: TimeInterval = 3600) -> Int64 {
+        let fm = FileManager.default
+        let tmp = fm.temporaryDirectory
+        guard let items = try? fm.contentsOfDirectory(
+            at: tmp,
+            includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey, .isDirectoryKey]
+        ) else {
+            return 0
+        }
+        let cutoff = Date().addingTimeInterval(-age)
+        var reclaimed: Int64 = 0
+        for url in items {
+            let name = url.lastPathComponent
+            let isVynexTemp = name.hasPrefix("VYNEX_IPA_") ||
+                name.hasPrefix("VYNEX_Restore_") ||
+                name.hasPrefix("VYNEX_Rollback_") ||
+                name.hasSuffix(".zip")
+            guard isVynexTemp else { continue }
+            let vals = try? url.resourceValues(forKeys: [.contentModificationDateKey, .isDirectoryKey, .fileSizeKey])
+            if age > 0, let mod = vals?.contentModificationDate, mod > cutoff {
+                continue
+            }
+            if vals?.isDirectory == true {
+                reclaimed += VYNEXStorageCalculator.directorySize(at: url)
+            } else {
+                reclaimed += Int64(vals?.fileSize ?? 0)
+            }
+            try? fm.removeItem(at: url)
+        }
+        return reclaimed
     }
 }

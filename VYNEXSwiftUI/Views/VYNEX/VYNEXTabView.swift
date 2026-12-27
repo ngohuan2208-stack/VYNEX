@@ -112,6 +112,12 @@ struct VYNEXTabView: View {
             checkTeamId()
             checkPrivateContainerBookmark()
             deviceService.refreshIfNeeded()
+            Task.detached(priority: .background) {
+                _ = VYNEXIPAParser.purgeStaleTemporaryFiles()
+            }
+        }
+        .onChange(of: sharedModel.selectedVynexTab) { _ in
+            VYHaptics.selection()
         }
         .onReceive(sceneDisconnectPublisher) { notification in
             if let scene1 = currentWindowScene,
@@ -141,7 +147,19 @@ struct VYNEXTabView: View {
         }
         guard let host = url.host?.lowercased() else { return }
         switch host {
-        case "vynex-launch", "livecontainer-launch", "open-url", "open-web-page":
+        case "vynex-launch", "livecontainer-launch":
+            if let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
+               let bundleName = comps.queryItems?.first(where: { $0.name == "bundle-name" })?.value,
+               let target = (sharedModel.apps + sharedModel.hiddenApps).first(where: {
+                   $0.appInfo.relativeBundlePath == bundleName || $0.bundleIdentifier == bundleName
+               }) {
+                Task {
+                    await runtimeService.launch(app: target)
+                }
+                return
+            }
+            sharedModel.selectedVynexTab = .library
+        case "open-url", "open-web-page":
             sharedModel.selectedVynexTab = .library
         case "install":
             sharedModel.selectedVynexTab = .importTab

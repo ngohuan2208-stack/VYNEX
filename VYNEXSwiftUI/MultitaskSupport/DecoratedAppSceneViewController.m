@@ -1,3 +1,4 @@
+#import <QuartzCore/QuartzCore.h>
 #import "DecoratedAppSceneViewController.h"
 #import "ResizeHandleView.h"
 #import "VYNEXSwiftUI-Swift.h"
@@ -13,7 +14,6 @@
 @property(nonatomic) NSString* dataUUID;
 @property(nonatomic) int pid;
 @property(nonatomic) CGRect originalFrame;
-@property(nonatomic) UIBarButtonItem *maximizeButton;
 @property(nonatomic) bool isAppTerminationRequested;
 @end
 
@@ -60,26 +60,49 @@
         }
     }];
     
-    UIImage *minimizeImage = [UIImage systemImageNamed:@"minus.circle"];
-    UIImageConfiguration *minimizeConfig = [UIImageSymbolConfiguration configurationWithPointSize:16.0 weight:UIImageSymbolWeightMedium];
-    minimizeImage = [minimizeImage imageWithConfiguration:minimizeConfig];
-    UIBarButtonItem *minimizeButton = [[UIBarButtonItem alloc] initWithImage:minimizeImage style:UIBarButtonItemStylePlain target:self action:@selector(minimizeWindow)];
-    minimizeButton.tintColor = [UIColor systemYellowColor];
-    
-    NSString *maximizeImageName = _isMaximized ? @"arrow.down.right.and.arrow.up.left.circle" : @"arrow.up.left.and.arrow.down.right.circle";
-    UIImage *maximizeImage = [UIImage systemImageNamed:maximizeImageName];
-    UIImageConfiguration *maximizeConfig = [UIImageSymbolConfiguration configurationWithPointSize:16.0 weight:UIImageSymbolWeightMedium];
-    maximizeImage = [maximizeImage imageWithConfiguration:maximizeConfig];
-    self.maximizeButton = [[UIBarButtonItem alloc] initWithImage:maximizeImage style:UIBarButtonItemStylePlain target:self action:@selector(maximizeWindow)];
-    self.maximizeButton.tintColor = [UIColor systemGreenColor];
-    
-    UIImage *closeImage = [UIImage systemImageNamed:@"xmark.circle"];
-    UIImageConfiguration *closeConfig = [UIImageSymbolConfiguration configurationWithPointSize:16.0 weight:UIImageSymbolWeightMedium];
-    closeImage = [closeImage imageWithConfiguration:closeConfig];
+    // VYNEX clean corner controls: 1 dynamic Control Menu Pill + 1 Close button
+    UIDeferredMenuElement *dynamicWindowControls = [UIDeferredMenuElement elementWithUncachedProvider:^(void (^ _Nonnull completion)(NSArray<UIMenuElement *> * _Nonnull)) {
+        DecoratedAppSceneViewController *strongSelf = weakSelf;
+        if (!strongSelf) {
+            completion(@[]);
+            return;
+        }
+        NSString *maxTitle = strongSelf.isMaximized ? @"Thu gọn cửa sổ" : @"Phóng to cửa sổ";
+        NSString *maxIcon = strongSelf.isMaximized ? @"arrow.down.right.and.arrow.up.left" : @"arrow.up.left.and.arrow.down.right";
+        UIAction *maximizeAction = [UIAction actionWithTitle:maxTitle image:[UIImage systemImageNamed:maxIcon] identifier:nil handler:^(UIAction * _Nonnull action) {
+            [strongSelf maximizeWindow];
+        }];
+        UIAction *minimizeAction = [UIAction actionWithTitle:@"Thu nhỏ vào Dock" image:[UIImage systemImageNamed:@"minus.rectangle"] identifier:nil handler:^(UIAction * _Nonnull action) {
+            [strongSelf minimizeWindow];
+        }];
+        BOOL inPiP = [PiPManager.shared isPiPWithVC:strongSelf.appSceneVC];
+        UIAction *pipAction = [UIAction actionWithTitle:inPiP ? @"Tắt PiP" : @"lc.multitask.enablePip".loc image:[UIImage systemImageNamed:inPiP ? @"pip.exit" : @"pip.enter"] identifier:nil handler:^(UIAction * _Nonnull action) {
+            if ([PiPManager.shared isPiPWithVC:strongSelf.appSceneVC]) {
+                [PiPManager.shared stopPiP];
+            } else {
+                [PiPManager.shared startPiPWithVC:strongSelf.appSceneVC];
+            }
+        }];
+        UIAction *copyPidAction = [UIAction actionWithTitle:[NSString stringWithFormat:@"%@ (%d)", @"lc.multitask.copyPid".loc, strongSelf.appSceneVC.pid] image:[UIImage systemImageNamed:@"doc.on.doc"] identifier:nil handler:^(UIAction * _Nonnull action) {
+            UIPasteboard.generalPasteboard.string = @(strongSelf.appSceneVC.pid).stringValue;
+        }];
+        UIMenuElement *scaleElement = [UICustomViewMenuElement elementWithViewProvider:^UIView *(UICustomViewMenuElement *element) {
+            return [strongSelf scaleSliderViewWithTitle:@"lc.multitask.scale".loc min:0.5 max:2.0 value:strongSelf.scaleRatio stepInterval:0.01];
+        }];
+        completion(@[maximizeAction, minimizeAction, pipAction, copyPidAction, scaleElement]);
+    }];
+    UIMenu *controlMenu = [UIMenu menuWithTitle:@"" children:@[dynamicWindowControls]];
+
+    UIImageConfiguration *barIconConfig = [UIImageSymbolConfiguration configurationWithPointSize:17.0 weight:UIImageSymbolWeightSemibold];
+    UIImage *menuImage = [[UIImage systemImageNamed:@"ellipsis.circle.fill"] imageWithConfiguration:barIconConfig];
+    UIBarButtonItem *menuButton = [[UIBarButtonItem alloc] initWithTitle:nil image:menuImage target:nil action:nil menu:controlMenu];
+    menuButton.tintColor = [UIColor colorWithRed:0x53/255.0 green:0x6D/255.0 blue:0xFE/255.0 alpha:1.0];
+
+    UIImage *closeImage = [[UIImage systemImageNamed:@"xmark.circle.fill"] imageWithConfiguration:barIconConfig];
     UIBarButtonItem *closeButton = [[UIBarButtonItem alloc] initWithImage:closeImage style:UIBarButtonItemStylePlain target:self action:@selector(closeWindow)];
     closeButton.tintColor = [UIColor systemRedColor];
-    
-    NSArray *barButtonItems = @[closeButton, self.maximizeButton, minimizeButton];
+
+    NSArray *barButtonItems = @[closeButton, menuButton];
     if([NSUserDefaults.lcSharedDefaults boolForKey:@"LCMultitaskBottomWindowBar"]) {
         // resize handle overlaps the close button, so put the buttons on the left
         self.navigationItem.leftBarButtonItems = barButtonItems;
@@ -119,7 +142,7 @@
     
     self.view.axis = UILayoutConstraintAxisVertical;
     self.view.backgroundColor = UIColor.systemBackgroundColor;
-    self.view.layer.cornerRadius = 10;
+    self.view.layer.cornerRadius = 16;
     self.view.layer.masksToBounds = YES;
 
     self.navigationBar = navigationBar;
@@ -296,9 +319,6 @@
             [self.view layoutIfNeeded];
         } completion:^(BOOL finished) {
             self.isMaximized = NO;
-            UIImage *maximizeImage = [UIImage systemImageNamed:@"arrow.up.left.and.arrow.down.right.circle"];
-            UIImageConfiguration *maximizeConfig = [UIImageSymbolConfiguration configurationWithPointSize:16.0 weight:UIImageSymbolWeightMedium];
-            self.maximizeButton.image = [maximizeImage imageWithConfiguration:maximizeConfig];
         }];
     } else {
         updateSettingsBlock = ^(UIMutableApplicationSceneSettings *settings) {
@@ -315,12 +335,99 @@
             [self.appSceneVC updateSettingsWithBlock:updateSettingsBlock];
             
             [self.view layoutIfNeeded];
-        } completion:^(BOOL finished) {
-            UIImage *restoreImage = [UIImage systemImageNamed:@"arrow.down.right.and.arrow.up.left.circle"];
-            UIImageConfiguration *restoreConfig = [UIImageSymbolConfiguration configurationWithPointSize:16.0 weight:UIImageSymbolWeightMedium];
-            self.maximizeButton.image = [restoreImage imageWithConfiguration:restoreConfig];
-        }];
+        } completion:nil];
     }
+}
+
+
+- (UIImage *)vynexSoftParticleImage {
+    static UIImage *cachedDot = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        CGSize size = CGSizeMake(14, 14);
+        UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
+        cachedDot = [renderer imageWithActions:^(UIGraphicsImageRendererContext * _Nonnull ctx) {
+            CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+            NSArray *colors = @[
+                (id)[UIColor colorWithWhite:1.0 alpha:1.0].CGColor,
+                (id)[UIColor colorWithWhite:1.0 alpha:0.45].CGColor,
+                (id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor
+            ];
+            CGFloat locations[] = {0.0, 0.45, 1.0};
+            CGGradientRef gradient = CGGradientCreateWithColors(colorSpace, (__bridge CFArrayRef)colors, locations);
+            CGPoint center = CGPointMake(size.width / 2.0, size.height / 2.0);
+            CGContextDrawRadialGradient(ctx.CGContext, gradient, center, 0.0, center, size.width / 2.0, kCGGradientDrawsBeforeStartLocation);
+            CGGradientRelease(gradient);
+            CGColorSpaceRelease(colorSpace);
+        }];
+    });
+    return cachedDot;
+}
+
+- (void)playParticleDisintegrationAndRemove {
+    UIView *hostView = self.view.superview;
+    CGRect targetFrame = self.view.frame;
+
+    if (hostView) {
+        CAEmitterLayer *emitter = [CAEmitterLayer layer];
+        emitter.frame = hostView.bounds;
+        emitter.emitterPosition = CGPointMake(CGRectGetMidX(targetFrame), CGRectGetMidY(targetFrame));
+        emitter.emitterSize = targetFrame.size;
+        emitter.emitterShape = kCAEmitterLayerRectangle;
+        emitter.emitterMode = kCAEmitterLayerSurface;
+        emitter.renderMode = kCAEmitterLayerAdditive;
+
+        CGImageRef dotImage = [self vynexSoftParticleImage].CGImage;
+
+        CAEmitterCell *primaryCell = [CAEmitterCell emitterCell];
+        primaryCell.contents = (__bridge id)dotImage;
+        primaryCell.birthRate = 240;
+        primaryCell.lifetime = 0.65;
+        primaryCell.lifetimeRange = 0.25;
+        primaryCell.velocity = 75;
+        primaryCell.velocityRange = 55;
+        primaryCell.yAcceleration = -65;
+        primaryCell.emissionRange = M_PI * 2.0;
+        primaryCell.scale = 0.42;
+        primaryCell.scaleRange = 0.28;
+        primaryCell.scaleSpeed = -0.35;
+        primaryCell.alphaSpeed = -1.65;
+        primaryCell.color = [UIColor colorWithRed:0x53/255.0 green:0x6D/255.0 blue:0xFE/255.0 alpha:0.95].CGColor;
+
+        CAEmitterCell *sparkCell = [CAEmitterCell emitterCell];
+        sparkCell.contents = (__bridge id)dotImage;
+        sparkCell.birthRate = 140;
+        sparkCell.lifetime = 0.55;
+        sparkCell.lifetimeRange = 0.20;
+        sparkCell.velocity = 95;
+        sparkCell.velocityRange = 60;
+        sparkCell.yAcceleration = -85;
+        sparkCell.emissionRange = M_PI * 2.0;
+        sparkCell.scale = 0.26;
+        sparkCell.scaleRange = 0.16;
+        sparkCell.scaleSpeed = -0.28;
+        sparkCell.alphaSpeed = -1.85;
+        sparkCell.color = [UIColor colorWithRed:0.78 green:0.86 blue:1.0 alpha:0.9].CGColor;
+
+        emitter.emitterCells = @[primaryCell, sparkCell];
+        [hostView.layer addSublayer:emitter];
+
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.16 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            emitter.birthRate = 0;
+        });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.9 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [emitter removeFromSuperlayer];
+        });
+    }
+
+    self.view.userInteractionEnabled = NO;
+    [UIView animateWithDuration:0.32 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+        self.view.alpha = 0.0;
+        self.view.transform = CGAffineTransformMakeScale(1.04, 1.04);
+    } completion:^(BOOL finished) {
+        [self.view removeFromSuperview];
+        [self removeFromParentViewController];
+    }];
 }
 
 - (void)appSceneVCAppDidExit:(AppSceneViewController*)vc {
@@ -331,12 +438,7 @@
         MultitaskDockManager *dock = [MultitaskDockManager shared];
         [dock removeRunningApp:self.dataUUID];
         
-        self.view.layer.masksToBounds = NO;
-        [UIView transitionWithView:self.view duration:0.4 options:UIViewAnimationOptionTransitionCurlUp animations:^{
-            self.view.hidden = YES;
-        } completion:^(BOOL b){
-            [self.view removeFromSuperview];
-        }];
+        [self playParticleDisintegrationAndRemove];
         
         if(skipTerminationScreen) {
             [MultitaskRelaunchManager scheduleRelaunchIfNeededWithBundleId:self.appSceneVC.bundleId dataUUID:self.dataUUID isManualTermination:isManual];

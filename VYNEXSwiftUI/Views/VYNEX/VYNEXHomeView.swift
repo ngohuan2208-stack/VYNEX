@@ -138,19 +138,19 @@ struct VYNEXHomeView: View {
     private var metricsGrid: some View {
         LazyVGrid(columns: gridColumns, spacing: VYNEXSpacing.sm) {
             VYStatCard(
-                title: "Imported",
+                title: VYNEXL10n.t("Imported", vi: "Đã cài"),
                 value: "\(sharedModel.apps.count)",
                 icon: "square.stack.3d.up.fill",
                 accent: .vyPrimary
             )
             VYStatCard(
-                title: "Available",
+                title: VYNEXL10n.t("Available", vi: "Sẵn sàng"),
                 value: "\(readyAppsCount)",
                 icon: "checkmark.circle.fill",
                 accent: .vySuccess
             )
             VYStatCard(
-                title: "Recent",
+                title: VYNEXL10n.t("Recent", vi: "Gần đây"),
                 value: "\(sharedModel.apps.filter { $0.appInfo.lastLaunched != nil }.count)",
                 icon: "clock.fill",
                 accent: .vyPrimary
@@ -169,7 +169,7 @@ struct VYNEXHomeView: View {
     private var storageSummarySection: some View {
         VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
             VYSectionHeader(
-                title: "Device Storage",
+                title: VYNEXL10n.t("Device Storage", vi: "Dung lượng thiết bị"),
                 trailing: deviceService.storageSnapshot?.usagePercentageText ?? "Measuring…"
             )
             VYCard {
@@ -227,7 +227,7 @@ struct VYNEXHomeView: View {
             VYSectionHeader(title: VYNEXL10n.t("Quick Actions", vi: "Thao tác nhanh"))
             VYCard {
                 VStack(spacing: VYNEXSpacing.sm) {
-                    VYPrimaryButton(title: "Import IPA Package", systemImage: "square.and.arrow.down") {
+                    VYPrimaryButton(title: VYNEXL10n.t("Import IPA", vi: "Nhập gói IPA"), systemImage: "square.and.arrow.down") {
                         sharedModel.selectedVynexTab = .importTab
                     }
                     HStack(spacing: VYNEXSpacing.sm) {
@@ -248,7 +248,7 @@ struct VYNEXHomeView: View {
     private var recentAppsSection: some View {
         VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
             VYSectionHeader(
-                title: "Recently Used Applications",
+                title: VYNEXL10n.t("Recent Apps", vi: "Ứng dụng gần đây"),
                 trailing: sharedModel.apps.isEmpty ? nil : "\(sharedModel.apps.count) total"
             )
             if recentlyUsedApps.isEmpty {
@@ -271,12 +271,14 @@ struct VYNEXHomeView: View {
             } else {
                 VStack(spacing: VYNEXSpacing.sm) {
                     ForEach(recentlyUsedApps) { app in
-                        Button {
-                            selectedApp = app
-                        } label: {
-                            VYHomeAppRow(app: app, state: runtimeService.state(for: app))
-                        }
-                        .buttonStyle(.plain)
+                        VYHomeAppRow(
+                            app: app,
+                            state: runtimeService.state(for: app),
+                            onSelect: { selectedApp = app },
+                            onLaunch: { mode in
+                                Task { await runtimeService.launch(app: app, mode: mode) }
+                            }
+                        )
                     }
                 }
             }
@@ -330,7 +332,7 @@ struct VYNEXHomeView: View {
     private var diagnosticsSection: some View {
         VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
             VYSectionHeader(
-                title: "Diagnostic Notifications",
+                title: VYNEXL10n.t("Diagnostics", vi: "Chẩn đoán"),
                 trailing: deviceService.systemSnapshot.diagnosticStatus
             )
             VYCard {
@@ -390,35 +392,55 @@ struct VYNEXHomeView: View {
 private struct VYHomeAppRow: View {
     @ObservedObject var app: LCAppModel
     let state: VYNEXRuntimeState
+    let onSelect: () -> Void
+    let onLaunch: (VYNEXLaunchMode?) -> Void
 
     var body: some View {
         VYCard {
             HStack(spacing: VYNEXSpacing.md) {
-                VYAppIconView(image: app.resolvedIcon(), size: 48)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(app.displayName)
-                        .font(VYNEXFont.headline)
-                        .foregroundColor(.vyTextPrimary)
-                        .lineLimit(1)
-                    Text(app.bundleIdentifier)
-                        .font(VYNEXFont.monoCaption)
-                        .foregroundColor(.vySecondaryText)
-                        .lineLimit(1)
-                    HStack(spacing: VYNEXSpacing.sm) {
-                        Text("v\(app.version)")
-                            .font(VYNEXFont.caption2)
-                            .foregroundColor(.vySecondaryText)
-                        if let launched = app.appInfo.lastLaunched {
-                            Text("Last run \(launched.formatted(date: .abbreviated, time: .shortened))")
-                                .font(VYNEXFont.caption2)
+                Button(action: onSelect) {
+                    HStack(spacing: VYNEXSpacing.md) {
+                        VYAppIconView(image: app.resolvedIcon(), size: 48)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(app.displayName)
+                                .font(VYNEXFont.headline)
+                                .foregroundColor(.vyTextPrimary)
+                                .lineLimit(1)
+                            Text("v\(app.version) • \(state.label)")
+                                .font(VYNEXFont.caption)
                                 .foregroundColor(.vySecondaryText)
                                 .lineLimit(1)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .layoutPriority(1)
-                Spacer(minLength: VYNEXSpacing.xs)
-                VYStatusBadge(text: state.label, color: state.badgeColor)
+                .buttonStyle(.plain)
+
+                Button {
+                    onLaunch(nil)
+                } label: {
+                    Image(systemName: state == .launching ? "hourglass" : "play.fill")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(width: 34, height: 34)
+                        .background(Color.vyPrimary)
+                        .clipShape(Circle())
+                }
+                .buttonStyle(VYScaleButtonStyle())
+                .disabled(state == .launching)
+                .contextMenu {
+                    Button {
+                        onLaunch(.standalone)
+                    } label: {
+                        Label(VYNEXL10n.t("Open Full-Screen", vi: "Mở toàn màn hình"), systemImage: "rectangle.inset.filled")
+                    }
+                    Button {
+                        onLaunch(.window)
+                    } label: {
+                        Label(VYNEXL10n.t("Open in Window", vi: "Mở cửa sổ đa nhiệm"), systemImage: "macwindow.on.rectangle")
+                    }
+                }
             }
         }
     }

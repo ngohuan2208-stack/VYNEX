@@ -178,7 +178,28 @@ enum VYNEXRadius {
     static let xl: CGFloat = 22
 }
 
+// MARK: - Native Haptics
+
+enum VYHaptics {
+    static func light() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    static func selection() {
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+}
+
 // MARK: - Core UI Components
+
+struct VYScaleButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
+            .opacity(configuration.isPressed ? 0.92 : 1.0)
+            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
+    }
+}
 
 struct VYCard<Content: View>: View {
     let content: Content
@@ -197,7 +218,7 @@ struct VYCard<Content: View>: View {
                 RoundedRectangle(cornerRadius: VYNEXRadius.lg, style: .continuous)
                     .stroke(Color.vyBorder, lineWidth: 1)
             )
-            .clipped()
+            .shadow(color: Color.black.opacity(0.14), radius: 10, x: 0, y: 4)
     }
 }
 
@@ -208,7 +229,10 @@ struct VYPrimaryButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            VYHaptics.light()
+            action()
+        } label: {
             HStack(spacing: VYNEXSpacing.sm) {
                 if isLoading {
                     ProgressView()
@@ -224,10 +248,17 @@ struct VYPrimaryButton: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .padding(.horizontal, VYNEXSpacing.md)
-            .background(Color.vyPrimary)
+            .background(
+                LinearGradient(
+                    colors: [Color.vyPrimary, Color(red: 0x6E / 255.0, green: 0x83 / 255.0, blue: 0xFF / 255.0)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
             .clipShape(RoundedRectangle(cornerRadius: VYNEXRadius.md, style: .continuous))
+            .shadow(color: Color.vyPrimary.opacity(0.28), radius: 8, x: 0, y: 4)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(VYScaleButtonStyle())
     }
 }
 
@@ -259,7 +290,7 @@ struct VYOutlineButton: View {
                     .stroke(tint.opacity(0.35), lineWidth: 1)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(VYScaleButtonStyle())
     }
 }
 
@@ -384,7 +415,7 @@ struct VYProgressBar: View {
                         Capsule()
                             .fill(tint)
                             .frame(width: clampedFraction > 0 ? max(8, geo.size.width * CGFloat(clampedFraction)) : 0)
-                            .animation(.easeInOut(duration: 0.25), value: clampedFraction)
+                            .animation(.spring(response: 0.45, dampingFraction: 0.8), value: clampedFraction)
                     }
                 }
             )
@@ -457,6 +488,8 @@ struct VYDonutChart: View {
     var diameter: CGFloat = 136
     var lineWidth: CGFloat = 18
 
+    @State private var appeared = false
+
     private var total: Double {
         let sum = segments.reduce(0.0) { $0 + max(0, $1.value) }
         return sum > 0 ? sum : 1
@@ -481,9 +514,13 @@ struct VYDonutChart: View {
                     let range = sliceRange(at: index)
                     if range.end > range.start {
                         Circle()
-                            .trim(from: range.start, to: max(range.start, range.end - 0.004))
+                            .trim(
+                                from: appeared ? range.start : 0,
+                                to: appeared ? max(range.start, range.end - 0.004) : 0
+                            )
                             .stroke(seg.color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
                             .rotationEffect(.degrees(-90))
+                            .animation(.spring(response: 0.65, dampingFraction: 0.82), value: appeared)
                     }
                 }
 
@@ -524,6 +561,9 @@ struct VYDonutChart: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .onAppear {
+            if !appeared { appeared = true }
         }
     }
 }

@@ -136,6 +136,7 @@ final class VYNEXDeviceInfoService: ObservableObject {
     private var currentMemoryPressure: String = "Normal"
     private var refreshTask: Task<Void, Never>?
     private var lastStorageRefreshDate: Date?
+    private var backgroundObserver: NSObjectProtocol?
 
     private init() {
         // Never query UIWindow.safeAreaInsets inside singleton init() — doing so can re-enter
@@ -145,11 +146,25 @@ final class VYNEXDeviceInfoService: ObservableObject {
         self.memorySnapshot = Self.collectMemorySnapshot(pressureLabel: "Normal", availableStorageBytes: nil)
         self.systemSnapshot = Self.collectSystemSnapshot(identity: identity, pressureLabel: "Normal", availableStorageBytes: nil)
         startMemoryPressureMonitor()
+        backgroundObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.refreshTask?.cancel()
+                self?.refreshTask = nil
+                self?.isRefreshingStorage = false
+            }
+        }
     }
 
     deinit {
         memoryPressureSource?.cancel()
         refreshTask?.cancel()
+        if let observer = backgroundObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
     }
 
     /// Lightweight refresh used on view appearances: avoids cancelling an in-flight scan
@@ -214,8 +229,10 @@ final class VYNEXDeviceInfoService: ObservableObject {
             let event = source.data
             if event.contains(.critical) {
                 self.currentMemoryPressure = "Critical"
+                VYNEXRuntimeService.clearIconCache()
             } else if event.contains(.warning) {
                 self.currentMemoryPressure = "Warning"
+                VYNEXRuntimeService.clearIconCache()
             } else {
                 self.currentMemoryPressure = "Normal"
             }

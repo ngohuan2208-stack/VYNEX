@@ -106,16 +106,15 @@ struct VYNEXLibraryView: View {
                     ScrollView {
                         LazyVStack(spacing: VYNEXSpacing.sm) {
                             ForEach(apps) { app in
-                                Button {
-                                    selectedApp = app
-                                } label: {
-                                    VYLibraryAppCard(
-                                        app: app,
-                                        state: runtimeService.state(for: app),
-                                        hasMultipleCopies: duplicates.contains(app.bundleIdentifier)
-                                    )
-                                }
-                                .buttonStyle(.plain)
+                                VYLibraryAppCard(
+                                    app: app,
+                                    state: runtimeService.state(for: app),
+                                    hasMultipleCopies: duplicates.contains(app.bundleIdentifier),
+                                    onSelect: { selectedApp = app },
+                                    onLaunch: { mode in
+                                        Task { await runtimeService.launch(app: app, mode: mode) }
+                                    }
+                                )
                             }
                         }
                         .padding(VYNEXSpacing.md)
@@ -156,7 +155,7 @@ struct VYNEXLibraryView: View {
             HStack(spacing: VYNEXSpacing.sm) {
                 Image(systemName: "magnifyingglass")
                     .foregroundColor(.vySecondaryText)
-                TextField("Search name or Bundle ID…", text: $searchText)
+                TextField(VYNEXL10n.t("Search apps…", vi: "Tìm ứng dụng…"), text: $searchText)
                     .foregroundColor(.vyTextPrimary)
                     .autocorrectionDisabled(true)
                     .textInputAutocapitalization(.never)
@@ -185,7 +184,7 @@ struct VYNEXLibraryView: View {
                     ForEach(VYNEXLibraryFilterOption.allCases) { option in
                         let selected = filterOption == option
                         Button {
-                            withAnimation(.easeInOut(duration: 0.18)) {
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
                                 filterOption = option
                             }
                         } label: {
@@ -251,64 +250,77 @@ private struct VYLibraryAppCard: View {
     @ObservedObject var app: LCAppModel
     let state: VYNEXRuntimeState
     let hasMultipleCopies: Bool
+    let onSelect: () -> Void
+    let onLaunch: (VYNEXLaunchMode?) -> Void
 
     var body: some View {
         VYCard {
             HStack(spacing: VYNEXSpacing.md) {
-                VYAppIconView(image: app.resolvedIcon(), size: 54)
+                Button(action: onSelect) {
+                    HStack(spacing: VYNEXSpacing.md) {
+                        VYAppIconView(image: app.resolvedIcon(), size: 52)
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(app.displayName)
-                        .font(VYNEXFont.headline)
-                        .foregroundColor(.vyTextPrimary)
-                        .lineLimit(1)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(app.displayName)
+                                .font(VYNEXFont.headline)
+                                .foregroundColor(.vyTextPrimary)
+                                .lineLimit(1)
 
-                    Text(app.bundleIdentifier)
-                        .font(VYNEXFont.monoCaption)
-                        .foregroundColor(.vySecondaryText)
-                        .lineLimit(1)
+                            Text("v\(app.version) • \(app.bundleIdentifier)")
+                                .font(VYNEXFont.caption)
+                                .foregroundColor(.vySecondaryText)
+                                .lineLimit(1)
 
-                    HStack(spacing: VYNEXSpacing.xs) {
-                        Text("v\(app.version) (\(app.buildNumber))")
-                            .font(VYNEXFont.caption)
-                            .foregroundColor(.vySecondaryText)
-                            .lineLimit(1)
-                        Text("•")
-                            .foregroundColor(.vySecondaryText)
-                        Text("\(max(app.uiContainers.count, 1)) container\(app.uiContainers.count == 1 ? "" : "s")")
-                            .font(VYNEXFont.caption)
-                            .foregroundColor(.vySecondaryText)
-                            .lineLimit(1)
-                    }
-
-                    if app.uiIsShared || app.uiIs32bit {
-                        HStack(spacing: VYNEXSpacing.xs) {
-                            if app.uiIsShared {
-                                VYStatusBadge(text: "Shared", color: .vyPrimary)
+                            HStack(spacing: VYNEXSpacing.xs) {
+                                VYStatusBadge(text: state.label, color: state.badgeColor)
+                                if app.uiIsShared {
+                                    VYStatusBadge(text: "Shared", color: .vyPrimary)
+                                }
+                                if app.uiIs32bit {
+                                    VYStatusBadge(text: "32-bit", color: .vyWarning)
+                                }
                             }
-                            if app.uiIs32bit {
-                                VYStatusBadge(text: "32-bit", color: .vyWarning)
+                            .padding(.top, 2)
+
+                            if hasMultipleCopies, let relPath = app.appInfo.relativeBundlePath {
+                                Text(relPath)
+                                    .font(VYNEXFont.caption2)
+                                    .foregroundColor(.vyPrimary)
+                                    .lineLimit(1)
                             }
                         }
-                        .padding(.top, 2)
                     }
-
-                    if hasMultipleCopies, let relPath = app.appInfo.relativeBundlePath {
-                        Text(relPath)
-                            .font(VYNEXFont.caption2)
-                            .foregroundColor(.vyPrimary)
-                            .lineLimit(1)
-                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .layoutPriority(1)
+                .buttonStyle(.plain)
 
-                Spacer(minLength: 4)
-
-                VStack(alignment: .trailing, spacing: 8) {
-                    VYStatusBadge(text: state.label, color: state.badgeColor)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.vySecondaryText)
+                Button {
+                    onLaunch(nil)
+                } label: {
+                    Image(systemName: state == .launching ? "hourglass" : "play.fill")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(width: 36, height: 36)
+                        .background(Color.vyPrimary)
+                        .clipShape(Circle())
+                }
+                .buttonStyle(VYScaleButtonStyle())
+                .disabled(state == .launching)
+                .contextMenu {
+                    Button {
+                        onLaunch(.standalone)
+                    } label: {
+                        Label(VYNEXL10n.t("Open Full-Screen", vi: "Mở toàn màn hình"), systemImage: "rectangle.inset.filled")
+                    }
+                    Button {
+                        onLaunch(.window)
+                    } label: {
+                        Label(VYNEXL10n.t("Open in Window", vi: "Mở cửa sổ đa nhiệm"), systemImage: "macwindow.on.rectangle")
+                    }
+                    Button(action: onSelect) {
+                        Label(VYNEXL10n.t("Details", vi: "Chi tiết"), systemImage: "info.circle")
+                    }
                 }
             }
         }

@@ -44,7 +44,6 @@ struct VYNEXAppDetailView: View {
                     actionsCard
                     metadataCard
                     compatibilityCard
-                    limitationsCard
                 }
                 .padding(VYNEXSpacing.md)
                 .frame(maxWidth: 820)
@@ -158,52 +157,72 @@ struct VYNEXAppDetailView: View {
     // MARK: - Functional Actions
 
     private var actionsCard: some View {
-        VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
+        let primaryMode = runtimeService.defaultLaunchMode
+        let alternateMode: VYNEXLaunchMode = (primaryMode == .standalone) ? .window : .standalone
+        return VStack(alignment: .leading, spacing: VYNEXSpacing.sm) {
             VYSectionHeader(title: VYNEXL10n.t("Actions", vi: "Hành động"))
             VYCard {
                 VStack(spacing: VYNEXSpacing.sm) {
                     VYPrimaryButton(
-                        title: currentState == .launching ? "Launching…" : "Launch Application",
-                        systemImage: "play.fill",
+                        title: currentState == .launching
+                            ? VYNEXL10n.t("Launching…", vi: "Đang mở…")
+                            : (primaryMode == .standalone
+                                ? VYNEXL10n.t("Open Full-Screen", vi: "Mở toàn màn hình")
+                                : VYNEXL10n.t("Open in Window", vi: "Mở cửa sổ đa nhiệm")),
+                        systemImage: primaryMode == .standalone ? "play.fill" : "macwindow.on.rectangle",
                         isLoading: currentState == .launching || app.isSigningInProgress
                     ) {
-                        Task {
-                            await runtimeService.launch(app: app)
-                            if case .failed(let msg) = runtimeService.state(for: app) {
-                                presentFeedback(title: "Launch Failed", message: msg)
-                            } else if case .unsupported(let msg) = runtimeService.state(for: app) {
-                                presentFeedback(title: "Execution Unsupported", message: msg)
-                            }
-                        }
+                        launchWithFeedback(mode: primaryMode)
                     }
-                    .disabled(isBusyAction || currentState == .launching || app.isAppRunning)
+                    .disabled(isBusyAction || currentState == .launching)
+
+                    VYOutlineButton(
+                        title: alternateMode == .window
+                            ? VYNEXL10n.t("Open in Multitask Window", vi: "Mở dạng cửa sổ đa nhiệm")
+                            : VYNEXL10n.t("Open Full-Screen (Classic)", vi: "Mở toàn màn hình (Kiểu gốc)"),
+                        systemImage: alternateMode.symbolName
+                    ) {
+                        launchWithFeedback(mode: alternateMode)
+                    }
+                    .disabled(isBusyAction || currentState == .launching)
 
                     HStack(spacing: VYNEXSpacing.sm) {
-                        VYOutlineButton(title: "Inspect", systemImage: "doc.text.magnifyingglass") {
+                        VYOutlineButton(title: VYNEXL10n.t("Inspect", vi: "Kiểm tra"), systemImage: "doc.text.magnifyingglass") {
                             showInspectorSheet = true
                         }
-                        VYOutlineButton(title: "Manage Data", systemImage: "externaldrive.badge.gearshape") {
+                        VYOutlineButton(title: VYNEXL10n.t("Data", vi: "Dữ liệu"), systemImage: "externaldrive.badge.gearshape") {
                             showDataManagerSheet = true
                         }
                     }
 
                     HStack(spacing: VYNEXSpacing.sm) {
-                        VYOutlineButton(title: "Backup", systemImage: "archivebox") {
+                        VYOutlineButton(title: VYNEXL10n.t("Backup", vi: "Sao lưu"), systemImage: "archivebox") {
                             Task { await performBackup() }
                         }
                         .disabled(isBusyAction)
 
-                        VYOutlineButton(title: "Restore", systemImage: "arrow.counterclockwise") {
+                        VYOutlineButton(title: VYNEXL10n.t("Restore", vi: "Khôi phục"), systemImage: "arrow.counterclockwise") {
                             showRestorePicker = true
                         }
                         .disabled(isBusyAction)
                     }
 
-                    VYOutlineButton(title: "Remove Application", systemImage: "trash", tint: .vyDanger) {
+                    VYOutlineButton(title: VYNEXL10n.t("Remove", vi: "Gỡ ứng dụng"), systemImage: "trash", tint: .vyDanger) {
                         showRemoveConfirmation = true
                     }
                     .disabled(isBusyAction)
                 }
+            }
+        }
+    }
+
+    private func launchWithFeedback(mode: VYNEXLaunchMode) {
+        Task {
+            await runtimeService.launch(app: app, mode: mode)
+            if case .failed(let msg) = runtimeService.state(for: app) {
+                presentFeedback(title: VYNEXL10n.t("Launch Failed", vi: "Không thể mở ứng dụng"), message: msg)
+            } else if case .unsupported(let msg) = runtimeService.state(for: app) {
+                presentFeedback(title: VYNEXL10n.t("Unsupported", vi: "Không hỗ trợ"), message: msg)
             }
         }
     }
@@ -280,19 +299,6 @@ struct VYNEXAppDetailView: View {
                             .foregroundColor(.vySecondaryText)
                     }
                 }
-            }
-        }
-    }
-
-    private var limitationsCard: some View {
-        VYCard {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(VYNEXL10n.t("iOS Runtime Boundaries", vi: "Giới hạn Runtime trên iOS"))
-                    .font(VYNEXFont.subheadline.weight(.semibold))
-                    .foregroundColor(.vyTextPrimary)
-                Text(VYNEXL10n.t("Not every IPA can run inside a containerized iOS runtime. Apple code signing, provisioning profiles, restricted entitlements, App Groups, Keychain isolation, push notifications, widgets/extensions, background execution, and JIT policies remain enforced by iOS.", vi: "Không phải mọi tệp IPA đều chạy được trong runtime cô lập trên iOS. Chữ ký số Apple, provisioning profile, entitlements hạn chế, App Groups, Keychain, thông báo đẩy, widget/extension và chính sách JIT vẫn do iOS kiểm soát."))
-                    .font(VYNEXFont.caption)
-                    .foregroundColor(.vySecondaryText)
             }
         }
     }

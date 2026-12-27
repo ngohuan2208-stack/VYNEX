@@ -16,12 +16,14 @@ struct VYNEXSettingsView: View {
 
     @AppStorage("VYNEXAppearanceMode") private var appearanceModeRaw: String = VYNEXAppearanceMode.dark.rawValue
     @AppStorage("VYNEXLanguage") private var languageRaw: String = VYNEXLanguage.system.rawValue
+    @AppStorage(VYNEXRuntimeService.launchModeDefaultsKey) private var launchModeRaw: String = VYNEXLaunchMode.standalone.rawValue
     @AppStorage("LCDontSignApp", store: LCUtils.appGroupUserDefault) private var dontSignApp = false
     @AppStorage("LCSwitchAppWithoutAsking") private var silentSwitchApp = false
     @AppStorage("LCOpenWebPageWithoutAsking") private var silentOpenWebPage = false
 
     @State private var showClearActivityConfirmation = false
     @State private var showAdvancedRuntimeSettings = false
+    @State private var cacheCleanedMessage: String?
 
     private var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unavailable"
@@ -55,6 +57,16 @@ struct VYNEXSettingsView: View {
 
                 // Runtime & Signing
                 Section {
+                    Picker(VYNEXL10n.t("Launch Mode", vi: "Chế độ mở ứng dụng"), selection: $launchModeRaw) {
+                        ForEach(VYNEXLaunchMode.allCases) { mode in
+                            Label(mode.label, systemImage: mode.symbolName).tag(mode.rawValue)
+                        }
+                    }
+                    .onChange(of: launchModeRaw) { newValue in
+                        let isWindow = (newValue == VYNEXLaunchMode.window.rawValue)
+                        LCUtils.appGroupUserDefault.set(isWindow, forKey: "LCLaunchInMultitaskMode")
+                    }
+
                     HStack {
                         Text(VYNEXL10n.t("Runtime Mode", vi: "Chế độ Runtime"))
                         Spacer()
@@ -107,8 +119,8 @@ struct VYNEXSettingsView: View {
                     Text(VYNEXL10n.t("Runtime & Signing", vi: "Runtime & Ký ứng dụng"))
                 } footer: {
                     Text(VYNEXL10n.t(
-                        "Import signing certificates, configure external JIT enablers, and manage multi-instance VYNEX containers in Advanced Runtime Settings.",
-                        vi: "Nhập chứng chỉ ký, cấu hình trình kích hoạt JIT ngoài và quản lý nhiều phiên bản VYNEX trong Cài đặt Runtime nâng cao."
+                        "Full-Screen launches apps directly like classic LiveContainer.",
+                        vi: "Toàn màn hình mở thẳng ứng dụng như LiveContainer gốc."
                     ))
                 }
 
@@ -135,6 +147,30 @@ struct VYNEXSettingsView: View {
                             .environmentObject(sharedModel)
                     } label: {
                         Label(VYNEXL10n.t("Container Data Management", vi: "Quản lý dữ liệu Container"), systemImage: "folder.fill.badge.gearshape")
+                    }
+
+                    Button {
+                        VYHaptics.light()
+                        VYNEXRuntimeService.clearIconCache()
+                        Task.detached(priority: .userInitiated) {
+                            let freed = VYNEXIPAParser.purgeStaleTemporaryFiles(olderThan: 0)
+                            let formatted = VYNEXStorageCalculator.formatBytes(freed)
+                            await MainActor.run {
+                                cacheCleanedMessage = VYNEXL10n.t(
+                                    "Cleared icon cache & \(formatted) of temporary files.",
+                                    vi: "Đã xả cache icon & dọn \(formatted) tệp tạm."
+                                )
+                                deviceService.refreshAll()
+                            }
+                        }
+                    } label: {
+                        Label(VYNEXL10n.t("Clear Temp Cache & Free RAM", vi: "Dọn bộ nhớ tạm & Giải phóng RAM"), systemImage: "sparkles")
+                    }
+
+                    if let cacheCleanedMessage {
+                        Text(cacheCleanedMessage)
+                            .font(VYNEXFont.caption)
+                            .foregroundColor(.vySuccess)
                     }
 
                     Button(role: .destructive) {
@@ -279,8 +315,8 @@ struct VYNEXAboutView: View {
                 VYSectionHeader(title: VYNEXL10n.t("Technical Scope", vi: "Phạm vi kỹ thuật"))
                 VYCard {
                     Text(VYNEXL10n.t(
-                        "VYNEX provides a native SwiftUI interface, libarchive-backed IPA validation & inspection, container backup/restore tooling, and a public-API Device Information Center. Execution of guest IPAs remains governed by iOS code signing, sandbox boundaries, entitlements, and JIT/JIT-Less capabilities.",
-                        vi: "VYNEX cung cấp giao diện SwiftUI thuần, quy trình kiểm định & giải nén IPA bằng libarchive, sao lưu/khôi phục container và Trung tâm Thông tin Thiết bị qua public API. Việc chạy IPA khách vẫn tuân thủ cơ chế ký số, sandbox, entitlements và JIT/JIT-Less của iOS."
+                        "Native SwiftUI IPA runtime, libarchive extraction, container backup/restore, and live iOS diagnostics.",
+                        vi: "Runtime chạy IPA SwiftUI thuần, giải nén libarchive, sao lưu container và chẩn đoán thiết bị trực tiếp."
                     ))
                     .font(VYNEXFont.footnote)
                     .foregroundColor(.vySecondaryText)

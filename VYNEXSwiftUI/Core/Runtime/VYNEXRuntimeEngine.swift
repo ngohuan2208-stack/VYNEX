@@ -11,6 +11,40 @@ import Foundation
 import SwiftUI
 import UIKit
 
+// MARK: - Launch Mode
+
+enum VYNEXLaunchMode: String, CaseIterable, Identifiable {
+    case standalone = "standalone"
+    case window = "window"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .standalone:
+            return VYNEXL10n.t("Full-Screen (Classic)", vi: "Toàn màn hình (Kiểu gốc)")
+        case .window:
+            return VYNEXL10n.t("Multitask Window", vi: "Cửa sổ đa nhiệm")
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .standalone:
+            return VYNEXL10n.t("Full-Screen", vi: "Toàn màn hình")
+        case .window:
+            return VYNEXL10n.t("Window", vi: "Cửa sổ")
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .standalone: return "rectangle.inset.filled"
+        case .window: return "macwindow.on.rectangle"
+        }
+    }
+}
+
 // MARK: - Runtime State
 
 enum VYNEXRuntimeState: Equatable {
@@ -24,13 +58,13 @@ enum VYNEXRuntimeState: Equatable {
 
     var label: String {
         switch self {
-        case .notImported: return "Not Imported"
-        case .ready: return "Ready"
-        case .launching: return "Launching"
-        case .running: return "Running"
-        case .stopped: return "Stopped"
-        case .failed: return "Failed"
-        case .unsupported: return "Unsupported"
+        case .notImported: return VYNEXL10n.t("Not Imported", vi: "Chưa nhập")
+        case .ready: return VYNEXL10n.t("Ready", vi: "Sẵn sàng")
+        case .launching: return VYNEXL10n.t("Launching", vi: "Đang mở")
+        case .running: return VYNEXL10n.t("Running", vi: "Đang chạy")
+        case .stopped: return VYNEXL10n.t("Stopped", vi: "Đã dừng")
+        case .failed: return VYNEXL10n.t("Failed", vi: "Lỗi")
+        case .unsupported: return VYNEXL10n.t("Unsupported", vi: "Không hỗ trợ")
         }
     }
 
@@ -99,14 +133,19 @@ struct VYNEXAppCompatibilityReport: Equatable {
     let notes: [String]
 }
 
-// MARK: - LCAppModel Identifiable + Convenience
+// MARK: - Bounded Icon Memory Cache
 
 private enum VYNEXIconMemoryCache {
     static let shared: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
-        cache.countLimit = 96
+        cache.countLimit = 60
+        cache.totalCostLimit = 24 * 1024 * 1024
         return cache
     }()
+
+    static func clear() {
+        shared.removeAllObjects()
+    }
 }
 
 extension LCAppModel: Identifiable {
@@ -136,7 +175,8 @@ extension LCAppModel: Identifiable {
             return cached
         }
         if let icon = appInfo.iconIsDarkIcon(darkMode) {
-            VYNEXIconMemoryCache.shared.setObject(icon, forKey: key)
+            let cost = Int(icon.size.width * icon.size.height * icon.scale * icon.scale * 4)
+            VYNEXIconMemoryCache.shared.setObject(icon, forKey: key, cost: max(cost, 4096))
             return icon
         }
         return nil
@@ -148,6 +188,7 @@ extension LCAppModel: Identifiable {
 @MainActor
 final class VYNEXRuntimeService: ObservableObject {
     static let shared = VYNEXRuntimeService()
+    static let launchModeDefaultsKey = "VYNEXDefaultLaunchMode"
 
     @Published private(set) var statesByAppID: [String: VYNEXRuntimeState] = [:]
     @Published private(set) var recentActivities: [VYNEXActivityEvent] = []
@@ -155,9 +196,32 @@ final class VYNEXRuntimeService: ObservableObject {
 
     private let activitiesStorageKey = "VYNEXRecentActivitiesV1"
     private let maxStoredActivities = 25
+    private var memoryWarningObserver: NSObjectProtocol?
+
+    var defaultLaunchMode: VYNEXLaunchMode {
+        let raw = UserDefaults.standard.string(forKey: Self.launchModeDefaultsKey) ?? VYNEXLaunchMode.standalone.rawValue
+        return VYNEXLaunchMode(rawValue: raw) ?? .standalone
+    }
 
     private init() {
         loadActivities()
+        memoryWarningObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification,
+            object: nil,
+            queue: .main
+        ) { _ in
+            VYNEXIconMemoryCache.clear()
+        }
+    }
+
+    deinit {
+        if let observer = memoryWarningObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    nonisolated static func clearIconCache() {
+        VYNEXIconMemoryCache.clear()
     }
 
     // MARK: - Environment Capabilities
@@ -187,15 +251,15 @@ final class VYNEXRuntimeService: ObservableObject {
 
     var runtimeModeSummary: String {
         if isSimulator {
-            return "iOS Simulator (Guest execution unavailable)"
+            return VYNEXL10n.t("iOS Simulator", vi: "Trình giả lập iOS")
         }
         if Self.isJITCurrentlyEnabled() {
-            return isJITLessConfigured ? "JIT Active + JIT-Less Ready" : "JIT Active"
+            return isJITLessConfigured ? "JIT + JIT-Less" : "JIT Active"
         }
         if isJITLessConfigured {
-            return "JIT-Less (Signing Certificate Configured)"
+            return VYNEXL10n.t("JIT-Less Ready", vi: "JIT-Less sẵn sàng")
         }
-        return "JIT Required (No Certificate Configured)"
+        return VYNEXL10n.t("JIT Required", vi: "Cần JIT / Chứng chỉ")
     }
 
     // MARK: - State Queries
@@ -274,17 +338,17 @@ final class VYNEXRuntimeService: ObservableObject {
         var status: VYNEXRuntimeState = .ready
 
         #if targetEnvironment(simulator)
-        notes.append("Running on iOS Simulator: ARM64 guest binaries cannot execute natively in the Simulator.")
-        status = .unsupported("Requires a physical iOS device for guest execution.")
+        notes.append("iOS Simulator cannot run ARM64 guest IPAs.")
+        status = .unsupported("Requires a physical iOS device.")
         #endif
 
         if isEncrypted {
-            notes.append("Executable appears FairPlay-encrypted (cryptid != 0). Decrypted IPAs are required for containerized execution.")
+            notes.append("FairPlay-encrypted binary (cryptid != 0). Decrypted IPA required.")
             status = .unsupported("Encrypted IPA binary cannot be loaded.")
         }
 
         if appInfo.is32bit {
-            notes.append("32-bit binary detected. Requires JIT and a compatible 32-bit translation layer.")
+            notes.append("32-bit binary: requires JIT + translation layer.")
             if appInfo.selected32BitEmulator?.isEmpty ?? true {
                 status = .unsupported("No 32-bit translation layer configured.")
             }
@@ -298,16 +362,14 @@ final class VYNEXRuntimeService: ObservableObject {
         }
 
         if appInfo.isJITNeeded {
-            notes.append("App is configured to require JIT before launch.")
+            notes.append("Configured to require JIT before launch.")
         } else if LCSharedUtils.certificatePassword() == nil {
-            notes.append("No JIT-Less signing certificate configured. Configure a certificate in Settings or enable JIT externally.")
+            notes.append("No JIT-Less certificate configured. Import one in Settings or enable JIT.")
         }
 
         if extensionCount > 0 {
-            notes.append("Contains \(extensionCount) embedded extension(s). Widgets, push extensions, and VPN extensions are subject to iOS sandbox limits.")
+            notes.append("Contains \(extensionCount) app extension(s) subject to iOS sandbox limits.")
         }
-
-        notes.append("Push notifications, background execution, iCloud/App Groups, and Keychain sharing are bounded by iOS sandbox & signing entitlements.")
 
         return VYNEXAppCompatibilityReport(
             architectures: architectures,
@@ -326,26 +388,37 @@ final class VYNEXRuntimeService: ObservableObject {
 
     // MARK: - Launch Orchestration
 
-    func launch(app: LCAppModel) async {
+    func launch(app: LCAppModel, mode: VYNEXLaunchMode? = nil) async {
         let appID = app.id
         if isSimulator {
-            let reason = "Guest IPA execution is not supported on iOS Simulator. Build and install on a physical iOS device."
+            let reason = VYNEXL10n.t(
+                "Guest IPA execution requires a physical iOS device.",
+                vi: "Chạy IPA khách yêu cầu thiết bị iOS thật (không hỗ trợ Simulator)."
+            )
             statesByAppID[appID] = .unsupported(reason)
             lastRuntimeError = reason
             recordActivity(kind: .error, title: "Launch blocked: \(app.displayName)", detail: reason)
             return
         }
 
+        let effectiveMode = mode ?? defaultLaunchMode
+        let useMultitaskWindow = (effectiveMode == .window)
+
+        // Ensure LCAppModel has a live delegate so JIT & multitask handoffs never silently abort.
+        if app.delegate == nil {
+            app.delegate = self
+        }
+
         statesByAppID[appID] = .launching
         lastRuntimeError = nil
 
         do {
-            try await app.runApp()
-            statesByAppID[appID] = app.isAppRunning ? .running : .stopped
+            try await app.runApp(multitask: useMultitaskWindow)
+            statesByAppID[appID] = app.isAppRunning ? .running : .ready
             recordActivity(
                 kind: .launched,
                 title: "Launched \(app.displayName)",
-                detail: app.bundleIdentifier
+                detail: "\(effectiveMode.shortLabel) • \(app.bundleIdentifier)"
             )
         } catch {
             let message = error.localizedDescription
@@ -386,5 +459,48 @@ final class VYNEXRuntimeService: ObservableObject {
     private func saveActivities() {
         guard let data = try? JSONEncoder().encode(recentActivities) else { return }
         UserDefaults.standard.set(data, forKey: activitiesStorageKey)
+    }
+}
+
+// MARK: - LCAppModelDelegate
+
+extension VYNEXRuntimeService: LCAppModelDelegate {
+    func closeNavigationView() {}
+
+    func changeAppVisibility(app: LCAppModel) {}
+
+    func jitLaunch(appName: String, classicMode: UInt) async {
+        await jitLaunch(withScript: "", appName: appName, classicMode: classicMode)
+    }
+
+    func jitLaunch(withScript script: String, appName: String, classicMode: UInt) async {
+        _ = await LCUtils.askForJIT(withScript: script, appName: appName, classicMode: classicMode) { _ in }
+        LCSharedUtils.launchToGuestApp(withClassicMode: classicMode)
+    }
+
+    func jitLaunch(withPID pid: Int, withScript script: String?, appName: String) async {
+        guard let bundleID = Bundle.main.bundleIdentifier else { return }
+        let encodedData = script?.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)
+        let jitEnabler = JITEnablerType(rawValue: LCUtils.appGroupUserDefault.integer(forKey: "LCJITEnablerType"))
+
+        if jitEnabler == .StosDebug || jitEnabler == .StosDebugLC {
+            let encoded = encodedData.map { "&script=\($0)" } ?? ""
+            let raw = "stosdebug://enableJIT?bundleId=\(bundleID)&appName=\(appName)&pid=\(pid)&forcePID=true\(encoded)"
+            if let url = URL(string: raw) {
+                UIApplication.shared.open(url)
+            }
+            return
+        }
+
+        let encoded = encodedData.map { "&script-data=\($0)" } ?? ""
+        let raw = "stikjit://enable-jit?bundle-id=\(bundleID)&pid=\(pid)\(encoded)"
+        if let url = URL(string: raw) {
+            UIApplication.shared.open(url)
+        }
+    }
+
+    func showRunWhenMultitaskAlert() async -> Bool? {
+        // Allow seamless switch from active multitask windows to standalone full-screen launch.
+        return true
     }
 }

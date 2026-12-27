@@ -177,6 +177,12 @@ enum VYNEXContainerManager {
 
         let targetURL = container.containerURL
         try await Task.detached(priority: .userInitiated) {
+            let scopedAccess = archiveURL.startAccessingSecurityScopedResource()
+            defer {
+                if scopedAccess {
+                    archiveURL.stopAccessingSecurityScopedResource()
+                }
+            }
             guard let handle = try? FileHandle(forReadingFrom: archiveURL) else {
                 throw VYNEXContainerError.invalidBackupArchive
             }
